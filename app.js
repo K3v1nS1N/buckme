@@ -232,7 +232,7 @@ function render() {
       data-priority-filter="${key}" aria-pressed="${active}"
       aria-label="${active ? "Mostra tutti i colori" : `Vedi solo i movimenti ${info.label.toLowerCase()}`}: ${info.label}, ${info.detail}, ${counts[key]} aperti">
       <span class="priority-dot" aria-hidden="true"></span>
-      <span class="priority-pill-text"><strong>${info.label}</strong> · ${info.detail}</span>
+      <span class="priority-pill-text"><strong>${info.label}</strong></span>
       <span class="priority-count" aria-hidden="true">${counts[key]}</span>
     </button>`;
   }).join("");
@@ -241,7 +241,7 @@ function render() {
   el.emptyState.hidden = debts.length > 0;
   el.emptyState.textContent = state.priorityFilter
     ? `Nessun movimento ${PRIORITIES[state.priorityFilter].label.toLowerCase()} qui. Tocca di nuovo il colore in alto per vedere tutti.`
-    : "Nessun movimento qui. Tocca \u201C+ Nuovo\u201D per aggiungerne uno.";
+    : "Nessun movimento qui. Tocca \u201C+ Nuovo debito\u201D in basso per aggiungerne uno.";
   el.debtList.innerHTML = debts.map((d) => {
     const key = `debt-${d.id}`;
     const directionLabel = d.direction === "owe" ? "Devo dare" : "Devo ricevere";
@@ -275,7 +275,7 @@ function render() {
         <div class="debt-actions">
           ${d.paidAt ? "" : `<button class="ghost-button reminder-button" type="button" data-action="reminder" data-id="${escapeHtml(d.id)}" aria-label="Prepara il promemoria ${priorityInfo.label.toLowerCase()} per ${escapeHtml(d.friendName)}">Promemoria</button>`}
           <button class="ghost-button" type="button" data-action="toggle-paid" data-id="${escapeHtml(d.id)}">
-            ${d.paidAt ? "Riapri" : "Segna pagato"}
+            ${d.paidAt ? "Riapri" : "Pagato"}
           </button>
           <button class="ghost-button" type="button" data-action="edit" data-id="${escapeHtml(d.id)}">Modifica</button>
           <button class="danger-button" type="button" data-action="delete" data-id="${escapeHtml(d.id)}">Elimina</button>
@@ -292,6 +292,8 @@ function render() {
   }
   const friends = [...byFriend.values()].sort((a, b) => a.name.localeCompare(b.name, "it-IT"));
   el.friendsEmpty.hidden = friends.length > 0;
+  const friendsCount = document.querySelector("#friendsCount");
+  if (friendsCount) friendsCount.textContent = friends.length ? String(friends.length) : "";
   el.friendList.innerHTML = friends.map((f) => {
     const base = `friend-${f.name.toLocaleLowerCase("it-IT")}`;
     const rows = [];
@@ -311,11 +313,11 @@ function renderSyncStatus(message) {
     return;
   }
   let text;
-  if (!getToken()) text = "Modalità locale: collega GitHub per salvare i dati nella repository privata.";
+  if (!getToken()) text = "Dati solo su questo dispositivo.";
   else if (!navigator.onLine) text = "Offline: le modifiche restano su questo dispositivo e si sincronizzeranno al ritorno online.";
   else if (state.syncing) text = "Sincronizzazione con GitHub in corso…";
   else if (isPending()) text = "Modifiche da sincronizzare con GitHub.";
-  else text = "Dati sincronizzati con la repository privata GitHub.";
+  else text = "Sincronizzato con GitHub.";
   el.syncStatus.textContent = text;
   el.settingsStatus.textContent = text;
   el.controlSyncStatus.textContent = text;
@@ -573,7 +575,6 @@ document.addEventListener("click", (event) => {
   }
 });
 
-document.querySelector("#addButton").addEventListener("click", () => openDebtDialog());
 document.querySelector("#addButtonThumb").addEventListener("click", () => openDebtDialog());
 document.querySelectorAll("dialog.sheet").forEach((dialog) => {
   dialog.addEventListener("close", syncSheetLock);
@@ -633,7 +634,29 @@ el.deleteButton.addEventListener("click", () => {
   }
 });
 
+/* Impostazioni a elenco: tutte chiuse, si apre solo la riga toccata. */
+function closeControlItems() {
+  el.controlDialog.querySelectorAll(".control-item-head").forEach((head) => {
+    head.setAttribute("aria-expanded", "false");
+    const body = document.getElementById(head.getAttribute("aria-controls"));
+    if (body) body.hidden = true;
+  });
+  hideInstallCard();
+}
+el.controlDialog.querySelectorAll(".control-item-head").forEach((head) => {
+  head.addEventListener("click", () => {
+    const body = document.getElementById(head.getAttribute("aria-controls"));
+    const willOpen = body.hidden;
+    closeControlItems();
+    if (willOpen) {
+      body.hidden = false;
+      head.setAttribute("aria-expanded", "true");
+    }
+  });
+});
+
 document.querySelector("#controlButton").addEventListener("click", () => {
+  closeControlItems();
   syncControlPanel();
   renderSyncStatus();
   openSheet(el.controlDialog);

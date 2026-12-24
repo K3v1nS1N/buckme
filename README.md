@@ -8,7 +8,7 @@
 - Ogni movimento ha una priorità a tre livelli, ben visibile sulla scheda con barra, sfondo e distintivo colorati: **verde** (può aspettare), **giallo** (media importanza) o **rosso** (da saldare subito). Tra i movimenti aperti i rossi stanno in cima, poi i gialli e i verdi. In alto trovi la legenda con il conteggio per colore: toccando un colore vedi solo i movimenti di quel colore. Per cambiare colore a un movimento, tocca uno dei tre pallini grandi sulla sua scheda.
 - Il pulsante **Promemoria** su un movimento aperto prepara un messaggio con il tono giusto per il livello scelto — gentile per il verde, medio per il giallo, urgente ma educato per il rosso — e lo condivide o lo copia. Niente viene inviato da solo: sei tu a scegliere dove mandarlo.
 - All'apertura compare una **schermata di benvenuto** con la grande icona rosa e il pulsante **Entra** (niente debiti o importi in vista); si può spegnere dal pannello Impostazioni.
-- La schermata principale resta pulita: in basso c'è il **Pannello Impostazioni** (⚙) con sincronizzazione GitHub, installazione sulla Home, tema Automatico/Chiaro/Scuro e l'interruttore per mostrare sempre gli importi (spento di default: restano nascosti finché non li tocchi).
+- La schermata principale è schematica: totali, chip dei colori con conteggio, filtri, movimenti e riepilogo per amico richiudibile. In basso ci sono **+ Nuovo debito** e la sola icona ⚙: le **Impostazioni** sono un elenco con tutte le voci chiuse (sincronizzazione GitHub, installazione sulla Home, tema Automatico/Chiaro/Scuro, mostra sempre gli importi, schermata di benvenuto, promemoria colori); toccando una riga si apre solo quella.
 - È una PWA: si installa sulla schermata Home e funziona anche offline.
 
 ## Come è fatta
@@ -36,7 +36,7 @@ Per sincronizzare i dati tra dispositivi serve un token che l'app usa per legger
 3. In **Repository access** scegli **Only select repositories** e seleziona **solo** la repository privata dei dati (`buckme-data`).
 4. In **Permissions → Repository permissions** imposta **Contents** su **Read and write**. Non serve altro.
 5. Genera il token e copialo subito (GitHub lo mostra una sola volta).
-6. Apri buckme, tocca **⚙ Impostazioni** in basso, poi **Gestisci** nella riga Sincronizzazione GitHub, incolla il token e tocca **Collega e sincronizza**.
+6. Apri buckme, tocca **⚙** in basso, apri la riga **Sincronizzazione GitHub**, poi **Gestisci collegamento**, incolla il token e tocca **Collega e sincronizza**.
 
 Al primo collegamento: se nella repository privata esiste già `debts.json`, buckme lo scarica; se non esiste, lo crea con i dati presenti sul dispositivo.
 
@@ -52,6 +52,6 @@ Al primo collegamento: se nella repository privata esiste già `debts.json`, buc
 ## Installare buckme come PWA
 
 - **iPhone (Safari):** apri l'app, tocca **Condividi** (quadrato con freccia in alto) e poi **Aggiungi alla schermata Home**.
-- **Android (Chrome):** apri l'app, tocca **⚙ Impostazioni** in basso, poi **Mostra come** nella riga **Installa buckme sulla Home** e **Installa buckme** nella scheda che si apre; oppure usa il menu ⋮ → **Installa app** / **Aggiungi a schermata Home**. La scheda di installazione non appare più da sola all'apertura: si apre solo dal pannello Impostazioni.
+- **Android (Chrome):** apri l'app, tocca **⚙** in basso, apri la riga **Installa buckme sulla Home**, poi **Mostra come** e **Installa buckme** nella scheda che si apre; oppure usa il menu ⋮ → **Installa app** / **Aggiungi a schermata Home**. La scheda di installazione non appare più da sola all'apertura: si apre solo dal pannello Impostazioni.
 
 Una volta installata, buckme si apre a schermo intero con la sua icona rosa e funziona anche senza connessione.

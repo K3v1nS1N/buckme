@@ -630,3 +630,137 @@ body.welcome-open .thumb-bar { visibility: hidden; }
   .welcome-inner, .welcome-icon { animation: none; }
   .welcome { transition: none; }
 }
+
+/* ---------- v10: schermata schematica e pulita ---------- */
+.page { width: min(640px, 100%); padding-top: max(16px, calc(var(--safe-top) + 8px)); }
+.brand { gap: 10px; }
+.brand-icon { width: 36px; height: 36px; border-radius: 10px; }
+h1 { font-size: 1.65rem; }
+.tagline { margin-top: 2px; font-size: .62rem; letter-spacing: .12em; }
+.sync-status { margin: 12px 2px 14px; font-size: .8rem; min-height: 0; }
+.totals { gap: 10px; }
+.total-card { padding: 14px 16px; border-radius: 16px; }
+.total-amount { margin-top: 4px; font-size: 1.55rem; min-height: 40px; }
+
+/* Priorità: una riga di chip compatti */
+.priority-legend { margin-top: 18px; }
+.priority-legend-title { margin: 0 2px 8px; font-size: .68rem; }
+.priority-pills { gap: 8px; }
+.priority-pill {
+  min-height: 44px; justify-content: center; gap: 7px;
+  border-width: 1.5px; border-radius: 999px; padding: 8px 10px; font-size: .88rem;
+}
+.priority-pill .priority-dot { width: 11px; height: 11px; box-shadow: none; }
+.priority-pill-text { flex: 0 1 auto; }
+.priority-count { min-width: 24px; height: 24px; font-size: .85rem; background: color-mix(in srgb, currentColor 16%, transparent); }
+.priority-pill.priority-green { background: var(--p-green-tint); color: var(--p-green); border-color: var(--p-green); }
+.priority-pill.priority-yellow { background: var(--p-yellow-tint); color: #8a6400; border-color: var(--p-yellow); }
+.priority-pill.priority-red { background: var(--p-red-tint); color: var(--p-red); border-color: var(--p-red); }
+:root[data-theme="dark"] .priority-pill.priority-yellow { color: var(--p-yellow); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .priority-pill.priority-yellow { color: var(--p-yellow); }
+}
+.priority-pill.is-active { box-shadow: none; border-color: var(--ink); }
+.priority-pill.priority-green.is-active { background: var(--p-green); color: var(--p-green-ink); }
+.priority-pill.priority-yellow.is-active { background: var(--p-yellow); color: var(--p-yellow-ink); }
+.priority-pill.priority-red.is-active { background: var(--p-red); color: var(--p-red-ink); }
+.priority-pill:not(.is-active) { opacity: 1; }
+
+/* Filtri: una riga segmentata */
+.filters {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  margin-top: 14px; padding: 4px; overflow: visible;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+}
+.filter {
+  min-height: 40px; border: 0; border-radius: 999px; padding: 8px 2px;
+  font-size: .62rem; letter-spacing: .08em; white-space: nowrap;
+}
+.filter.is-active { background: var(--ink); color: var(--bg); border-color: transparent; }
+
+/* Sezioni e schede */
+.section-head { margin: 22px 0 10px; }
+.section-head h2 {
+  font-family: inherit; font-size: .78rem; font-weight: 700;
+  letter-spacing: .16em; text-transform: uppercase; color: var(--muted);
+}
+.debt-list { gap: 10px; }
+.debt-card { padding: 14px 16px; border-radius: 16px; border-left-width: 6px; box-shadow: none; }
+.debt-card.priority-card-green { background: linear-gradient(90deg, var(--p-green-tint), var(--surface) 38%); }
+.debt-card.priority-card-yellow { background: linear-gradient(90deg, var(--p-yellow-tint), var(--surface) 38%); }
+.debt-card.priority-card-red { background: linear-gradient(90deg, var(--p-red-tint), var(--surface) 38%); }
+.debt-tags { gap: 8px; margin-bottom: 5px; }
+.priority-badge { padding: 4px 10px; font-size: .7rem; }
+.priority-badge .priority-dot { width: 9px; height: 9px; }
+.debt-name { font-size: 1.02rem; }
+.debt-meta { font-size: .84rem; }
+.debt-amount { font-size: 1.35rem; }
+.quick-color { margin-top: 10px; gap: 8px; }
+.quick-color-now { display: none; }
+.debt-actions {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px;
+}
+.debt-actions button {
+  min-height: 44px; padding: 8px 2px; font-size: .6rem; letter-spacing: .07em;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+
+/* Per amico: chiuso di default */
+.friends { margin-top: 22px; border-top: 1px solid var(--border); }
+.friends-summary {
+  display: flex; align-items: center; gap: 10px; min-height: 52px;
+  cursor: pointer; list-style: none;
+  font-size: .78rem; font-weight: 700; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--muted);
+  -webkit-tap-highlight-color: transparent;
+}
+.friends-summary::-webkit-details-marker { display: none; }
+.friends-summary::after {
+  content: "›"; margin-left: auto; font-size: 1.35rem; line-height: 1;
+  transition: transform .18s ease;
+}
+.friends[open ] .friends-summary::after { transform: rotate(90deg); }
+.friends-count {
+  min-width: 24px; height: 24px; padding: 0 7px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  color: var(--ink); font-size: .82rem; letter-spacing: 0;
+}
+.friends-count:empty { display: none; }
+.friends .friend-list { padding-bottom: 6px; }
+.friend-card { padding: 12px 16px; border-radius: 14px; box-shadow: none; }
+
+/* Barra in basso: + Nuovo debito e solo ingranaggio */
+.thumb-settings {
+  width: 56px; min-width: 56px; padding: 0;
+  font-size: 1.35rem; letter-spacing: 0;
+}
+
+/* Impostazioni a elenco: tutto chiuso */
+.control-list { border-top: 1px solid var(--border); }
+.control-item { border-bottom: 1px solid var(--border); }
+.control-item-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  width: 100%; min-height: 56px; padding: 14px 2px;
+  border: 0; background: none; color: var(--ink);
+  font-size: 1rem; font-weight: 650; text-align: left;
+}
+.control-chevron { color: var(--muted); font-size: 1.4rem; line-height: 1; transition: transform .18s ease; }
+.control-item-head[aria-expanded="true"] .control-chevron { transform: rotate(90deg); }
+.control-item-body { padding: 2px 2px 18px; }
+.control-item-body p { margin: 0; font-size: .92rem; }
+.control-action { margin-top: 12px; }
+.control-inline {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.control-fieldset { margin: 0; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+#controlDialog .install-card { margin-top: 14px; }
+@media (max-width: 430px) {
+  .filter { font-size: .56rem; letter-spacing: .04em; }
+  .priority-pill { font-size: .82rem; padding-inline: 6px; }
+  .debt-actions button { font-size: .55rem; }
+}
