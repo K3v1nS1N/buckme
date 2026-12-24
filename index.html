@@ -58,6 +58,11 @@
       </div>
     </section>
 
+    <section class="priority-legend" aria-labelledby="priorityLegendTitle">
+      <h2 id="priorityLegendTitle" class="priority-legend-title">Priorità — tocca un colore per vedere solo quelli</h2>
+      <div id="priorityLegend" class="priority-pills" role="group" aria-label="Legenda e filtro per colore"></div>
+    </section>
+
     <nav class="filters" aria-label="Filtri">
       <button type="button" data-filter="open" class="filter is-active">Aperti</button>
       <button type="button" data-filter="owe" class="filter">Devo dare</button>
@@ -114,11 +119,11 @@
       <fieldset>
         <legend>Priorità del promemoria</legend>
         <div class="segmented priority-segmented">
-          <label><input type="radio" name="priority" value="green" checked><span class="priority-choice priority-green"><i class="priority-dot" aria-hidden="true"></i>Verde</span></label>
-          <label><input type="radio" name="priority" value="yellow"><span class="priority-choice priority-yellow"><i class="priority-dot" aria-hidden="true"></i>Giallo</span></label>
-          <label><input type="radio" name="priority" value="red"><span class="priority-choice priority-red"><i class="priority-dot" aria-hidden="true"></i>Rosso</span></label>
+          <label><input type="radio" name="priority" value="green" checked><span class="priority-choice priority-green"><i class="priority-dot" aria-hidden="true"></i><strong>Verde</strong><small>può aspettare</small></span></label>
+          <label><input type="radio" name="priority" value="yellow"><span class="priority-choice priority-yellow"><i class="priority-dot" aria-hidden="true"></i><strong>Giallo</strong><small>media importanza</small></span></label>
+          <label><input type="radio" name="priority" value="red"><span class="priority-choice priority-red"><i class="priority-dot" aria-hidden="true"></i><strong>Rosso</strong><small>da saldare subito</small></span></label>
         </div>
-        <p class="priority-help">Verde: può aspettare · Giallo: media importanza · Rosso: da saldare subito</p>
+        <p class="priority-help">Scegli il colore: lo vedrai grande sulla scheda e potrai cambiarlo in un tocco.</p>
       </fieldset>
       <label>Motivo <span class="optional">(facoltativo)</span>
         <input id="description" name="description" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="160" placeholder="Per cosa?">

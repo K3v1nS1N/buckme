@@ -26,6 +26,7 @@ function normalizePriority(value) {
 const state = {
   debts: loadDebts(),
   filter: "open",
+  priorityFilter: null,
   revealed: new Set(),
   editingId: null,
   syncing: false,
@@ -38,6 +39,7 @@ const el = {
   debtList: document.querySelector("#debtList"),
   emptyState: document.querySelector("#emptyState"),
   friendList: document.querySelector("#friendList"),
+  priorityLegend: document.querySelector("#priorityLegend"),
   friendsEmpty: document.querySelector("#friendsEmpty"),
   debtDialog: document.querySelector("#debtDialog"),
   debtForm: document.querySelector("#debtForm"),
@@ -109,16 +111,25 @@ function openTotals() {
   }, { owe: 0, owed: 0 });
 }
 
+function openPriorityCounts() {
+  const counts = { green: 0, yellow: 0, red: 0 };
+  for (const d of state.debts) if (!d.paidAt) counts[normalizePriority(d.priority)] += 1;
+  return counts;
+}
+
 function filteredDebts() {
   const byNewest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+  const byPriority = (list) => state.priorityFilter
+    ? list.filter((d) => normalizePriority(d.priority) === state.priorityFilter)
+    : list;
   if (state.filter === "paid") {
-    return state.debts.filter((d) => d.paidAt).sort(byNewest);
+    return byPriority(state.debts.filter((d) => d.paidAt)).sort(byNewest);
   }
   // Tra gli aperti: prima i rossi, poi i gialli, poi i verdi; a parità, i più recenti.
   const open = state.debts.filter((d) => !d.paidAt).sort((a, b) =>
     (PRIORITIES[normalizePriority(a.priority)].rank - PRIORITIES[normalizePriority(b.priority)].rank) || byNewest(a, b));
-  if (state.filter === "open") return open;
-  return open.filter((d) => d.direction === state.filter);
+  if (state.filter === "open") return byPriority(open);
+  return byPriority(open.filter((d) => d.direction === state.filter));
 }
 
 function reminderMessage(debt) {
@@ -204,8 +215,24 @@ function render() {
     button.setAttribute("aria-pressed", String(active));
   });
 
+  const counts = openPriorityCounts();
+  el.priorityLegend.innerHTML = ["green", "yellow", "red"].map((key) => {
+    const info = PRIORITIES[key];
+    const active = state.priorityFilter === key;
+    return `<button type="button" class="priority-pill priority-${key}${active ? " is-active" : ""}"
+      data-priority-filter="${key}" aria-pressed="${active}"
+      aria-label="${active ? "Mostra tutti i colori" : `Vedi solo i movimenti ${info.label.toLowerCase()}`}: ${info.label}, ${info.detail}, ${counts[key]} aperti">
+      <span class="priority-dot" aria-hidden="true"></span>
+      <span class="priority-pill-text"><strong>${info.label}</strong> · ${info.detail}</span>
+      <span class="priority-count" aria-hidden="true">${counts[key]}</span>
+    </button>`;
+  }).join("");
+
   const debts = filteredDebts();
   el.emptyState.hidden = debts.length > 0;
+  el.emptyState.textContent = state.priorityFilter
+    ? `Nessun movimento ${PRIORITIES[state.priorityFilter].label.toLowerCase()} qui. Tocca di nuovo il colore in alto per vedere tutti.`
+    : "Nessun movimento qui. Tocca \u201C+ Nuovo\u201D per aggiungerne uno.";
   el.debtList.innerHTML = debts.map((d) => {
     const key = `debt-${d.id}`;
     const directionLabel = d.direction === "owe" ? "Devo dare" : "Devo ricevere";
@@ -214,7 +241,7 @@ function render() {
     const meta = [d.description, formatDate(d.createdAt), d.paidAt ? `Saldato il ${formatDate(d.paidAt)}` : ""]
       .filter(Boolean).join(" · ");
     return `
-      <article class="debt-card ${d.paidAt ? "is-paid" : ""}">
+      <article class="debt-card priority-card-${priority} ${d.paidAt ? "is-paid" : ""}">
         <div class="debt-main">
           <div>
             <div class="debt-tags">
@@ -226,6 +253,15 @@ function render() {
           </div>
           <button class="amount debt-amount" type="button" data-reveal="${escapeHtml(key)}"
             aria-label="Mostra o nascondi l'importo per ${escapeHtml(d.friendName)}">${amountText(key, d.amountCents)}</button>
+        </div>
+        <div class="quick-color" role="group" aria-label="Cambia colore per ${escapeHtml(d.friendName)}">
+          <span class="quick-color-label">Colore:</span>
+          ${["green", "yellow", "red"].map((key) => `
+            <button type="button" class="quick-dot priority-${key}${key === priority ? " is-active" : ""}"
+              data-action="set-priority" data-id="${escapeHtml(d.id)}" data-priority="${key}"
+              aria-pressed="${key === priority}"
+              aria-label="Segna ${escapeHtml(d.friendName)} come ${PRIORITIES[key].label.toLowerCase()} (${PRIORITIES[key].detail})">${key === priority ? "✓" : ""}</button>`).join("")}
+          <span class="quick-color-now">${priorityInfo.label} · ${priorityInfo.detail}</span>
         </div>
         <div class="debt-actions">
           ${d.paidAt ? "" : `<button class="ghost-button reminder-button" type="button" data-action="reminder" data-id="${escapeHtml(d.id)}" aria-label="Prepara il promemoria ${priorityInfo.label.toLowerCase()} per ${escapeHtml(d.friendName)}">Promemoria</button>`}
@@ -488,6 +524,14 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
+  const priorityPill = event.target.closest("[data-priority-filter]");
+  if (priorityPill) {
+    const key = priorityPill.dataset.priorityFilter;
+    state.priorityFilter = state.priorityFilter === key ? null : key;
+    if (state.priorityFilter && state.filter === "paid") state.filter = "open";
+    render();
+    return;
+  }
   const filter = event.target.closest("[data-filter]");
   if (filter) { state.filter = filter.dataset.filter; render(); return; }
 
@@ -495,6 +539,13 @@ document.addEventListener("click", (event) => {
   if (actionButton) {
     const debt = state.debts.find((d) => String(d.id) === actionButton.dataset.id);
     if (!debt) return;
+    if (actionButton.dataset.action === "set-priority") {
+      const next = normalizePriority(actionButton.dataset.priority);
+      if (next !== normalizePriority(debt.priority)) {
+        mutate(() => { debt.priority = next; debt.updatedAt = new Date().toISOString(); });
+      }
+      return;
+    }
     if (actionButton.dataset.action === "edit") openDebtDialog(debt);
     if (actionButton.dataset.action === "reminder" && !debt.paidAt) shareReminder(debt, actionButton);
     if (actionButton.dataset.action === "toggle-paid") {
