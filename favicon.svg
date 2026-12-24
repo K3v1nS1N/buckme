@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="debiti">
   <defs>
     <linearGradient id="d" x1="120" y1="90" x2="400" y2="430" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ff7ab0"/>
-      <stop offset=".48" stop-color="#f43f8e"/>
-      <stop offset="1" stop-color="#b80f57"/>
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset=".48" stop-color="#e3ac3f"/>
+      <stop offset="1" stop-color="#96690f"/>
     </linearGradient>
     <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1b151d"/>
-      <stop offset="1" stop-color="#0d0a10"/>
+      <stop offset="0" stop-color="#171208"/>
+      <stop offset="1" stop-color="#050403"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
   <!-- D geometrica futuristica: taglio diagonale netto e fenditura orizzontale -->
   <path fill="url(#d)" fill-rule="evenodd" d="M146 104h142l92 92v120l-92 92H146zM214 172h52l46 46v76l-46 46h-52z"/>
-  <path fill="#100d12" d="M118 282l282-34v24l-282 34z"/>
-  <path fill="#ffd3e4" opacity=".85" d="M146 104h142l18 18H164z"/>
+  <path fill="#0a0805" d="M118 282l282-34v24l-282 34z"/>
+  <path fill="#fff3c4" opacity=".85" d="M146 104h142l18 18H164z"/>
 </svg>

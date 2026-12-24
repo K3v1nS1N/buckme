@@ -701,7 +701,7 @@ function applyTheme(theme) {
   const dark = theme === "dark" ||
     (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.content = dark ? "#0d0c0b" : "#f7c8d8";
+    meta.content = dark ? "#0d0c0b" : "#fffdfb";
   });
 }
 

@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>debiti</title>
   <meta name="description" content="debiti — debiti e crediti con gli amici, in modo semplice e privato.">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#100d12">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0a0805">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=12">
-  <link rel="icon" href="favicon.svg?v=12" type="image/svg+xml">
-  <link rel="icon" href="icons/favicon-32.png?v=12" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=12">
+  <link rel="manifest" href="manifest.webmanifest?v=13">
+  <link rel="icon" href="favicon.svg?v=13" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png?v=13" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=13">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="debiti">
@@ -23,12 +23,12 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-inner">
-      <img class="welcome-icon" src="favicon.svg?v=12" alt="" width="168" height="168">
+      <img class="welcome-icon" src="favicon.svg?v=13" alt="" width="168" height="168">
       <h2 id="welcomeTitle" class="welcome-name">debiti</h2>
       <p class="welcome-tagline">Debiti e crediti con gli amici</p>
       <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
@@ -38,7 +38,7 @@
   <div class="page">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="favicon.svg?v=12" alt="" width="36" height="36">
+        <img class="brand-icon" src="favicon.svg?v=13" alt="" width="36" height="36">
         <div>
           <h1>debiti</h1>
           <p class="tagline">Debiti e crediti con gli amici</p>
@@ -128,7 +128,7 @@
           <p class="muted">Metti l'icona con la D sulla schermata Home dell'iPhone.</p>
           <button id="showInstall" class="ghost-button control-action" type="button">Mostra come</button>
           <section id="installCard" class="install-card" hidden>
-            <img src="favicon.svg?v=12" alt="" width="52" height="52">
+            <img src="favicon.svg?v=13" alt="" width="52" height="52">
             <div class="install-text">
               <h2>Installa debiti</h2>
               <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
@@ -200,7 +200,7 @@
       </section>
     </div>
 
-    <p class="app-version">debiti v12</p>
+    <p class="app-version">debiti v13</p>
   </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
@@ -277,6 +277,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=12" defer></script>
+  <script src="app.js?v=13" defer></script>
 </body>
 </html>
