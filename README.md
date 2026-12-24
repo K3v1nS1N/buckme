@@ -1,2 +1,53 @@
 # buckme
-buckme - app PWA per gestire debiti e crediti con gli amici
+
+**buckme** è una piccola app per tenere nota dei debiti e dei crediti con gli amici: chi deve dare, chi deve ricevere, senza scadenze e senza compensare mai i due totali tra loro.
+
+- “Devo dare” e “Devo ricevere” restano sempre separati.
+- Tutti gli importi partono nascosti e si mostrano solo toccandoli.
+- Puoi aggiungere, modificare ed eliminare movimenti, segnarli come pagati o riaprirli, filtrarli e vedere il riepilogo per amico.
+- È una PWA: si installa sulla schermata Home e funziona anche offline.
+
+## Come è fatta
+
+buckme è una PWA statica in HTML, CSS e JavaScript vanilla: nessuna dipendenza, nessuno step di build. I file di questa repository sono l'app pubblica; **i dati personali non stanno qui**.
+
+I dati vengono salvati in un file `debts.json` dentro una **repository privata separata** (di default `buckme-data`), tramite la GitHub Contents API. Senza collegamento a GitHub, l'app funziona in locale sul dispositivo (i dati restano nel browser).
+
+## Pubblicare con GitHub Pages
+
+1. Apri la repository pubblica dell'app su GitHub.
+2. Vai in **Settings → Pages**.
+3. In **Build and deployment**, scegli **Deploy from a branch**.
+4. Seleziona il branch `main` e la cartella `/ (root)`, poi salva.
+5. Dopo qualche minuto l'app sarà online all'indirizzo `https://<utente>.github.io/buckme/`.
+
+L'app usa solo percorsi relativi, quindi funziona sotto il percorso `/buckme/` di GitHub Pages.
+
+## Collegare i dati privati (token GitHub)
+
+Per sincronizzare i dati tra dispositivi serve un token che l'app usa per leggere e scrivere `debts.json` nella repository privata. Crealo così:
+
+1. Su GitHub vai in **Settings → Developer settings → Personal access tokens → Fine-grained tokens**.
+2. Tocca **Generate new token** e dai un nome, per esempio `buckme`.
+3. In **Repository access** scegli **Only select repositories** e seleziona **solo** la repository privata dei dati (`buckme-data`).
+4. In **Permissions → Repository permissions** imposta **Contents** su **Read and write**. Non serve altro.
+5. Genera il token e copialo subito (GitHub lo mostra una sola volta).
+6. Apri buckme, tocca **GitHub** in alto a destra, incolla il token e tocca **Collega e sincronizza**.
+
+Al primo collegamento: se nella repository privata esiste già `debts.json`, buckme lo scarica; se non esiste, lo crea con i dati presenti sul dispositivo.
+
+> ⚠️ Non incollare mai il token nel codice, in un file o in una repository: va inserito solo dentro l'app, sul tuo dispositivo.
+
+## Privacy
+
+- I dati (nomi, importi, motivi) vivono **solo** nella repository privata dei dati e nella memoria locale del tuo dispositivo. Non sono presenti nel codice pubblico di questa repository.
+- Il token GitHub viene salvato solo nel `localStorage` del browser sul tuo dispositivo: non viene mai scritto nel codice né committato.
+- Limitando il token alla sola repository privata con permesso Contents, anche in caso di smarrimento il token non dà accesso ad altro. Puoi revocarlo in qualsiasi momento dalle impostazioni GitHub.
+- Offline: le modifiche restano sul dispositivo e vengono sincronizzate al ritorno della connessione.
+
+## Installare buckme come PWA
+
+- **iPhone (Safari):** apri l'app, tocca **Condividi** (quadrato con freccia in alto) e poi **Aggiungi alla schermata Home**.
+- **Android (Chrome):** apri l'app e tocca **Installa buckme** nella scheda in app, oppure usa il menu ⋮ → **Installa app** / **Aggiungi a schermata Home**.
+
+Una volta installata, buckme si apre a schermo intero con la sua icona rosa e funziona anche senza connessione.

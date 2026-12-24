@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>buckme</title>
+  <meta name="description" content="buckme — debiti e crediti con gli amici, in modo semplice e privato.">
+  <meta name="theme-color" content="#f7c8d8">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="buckme">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="icons/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <h1>buckme</h1>
+          <p class="tagline">Debiti e crediti con gli amici</p>
+        </div>
+      </div>
+      <button id="settingsButton" class="ghost-button" type="button" aria-haspopup="dialog">GitHub</button>
+    </header>
+
+    <p id="syncStatus" class="sync-status" role="status" aria-live="polite"></p>
+
+    <section class="totals" aria-label="Totali aperti">
+      <article class="total-card owe">
+        <p class="eyebrow">Devo dare</p>
+        <button class="amount total-amount" type="button" data-reveal="total-owe" aria-label="Mostra o nascondi il totale da dare">•••• €</button>
+        <p class="total-note">Totale aperto, separato</p>
+      </article>
+      <article class="total-card owed">
+        <p class="eyebrow">Devo ricevere</p>
+        <button class="amount total-amount" type="button" data-reveal="total-owed" aria-label="Mostra o nascondi il totale da ricevere">•••• €</button>
+        <p class="total-note">Totale aperto, separato</p>
+      </article>
+    </section>
+
+    <section id="installCard" class="install-card" hidden>
+      <img src="icons/icon-192.png" alt="" width="52" height="52">
+      <div class="install-text">
+        <h2>Installa buckme</h2>
+        <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
+      </div>
+      <div class="install-actions">
+        <button id="installButton" class="primary-button" type="button" hidden>Installa buckme</button>
+        <button id="dismissInstall" class="ghost-button" type="button">Chiudi</button>
+      </div>
+    </section>
+
+    <nav class="filters" aria-label="Filtri">
+      <button type="button" data-filter="open" class="filter is-active">Aperti</button>
+      <button type="button" data-filter="owe" class="filter">Devo dare</button>
+      <button type="button" data-filter="owed" class="filter">Devo ricevere</button>
+      <button type="button" data-filter="paid" class="filter">Saldati</button>
+    </nav>
+
+    <main>
+      <section aria-labelledby="listTitle">
+        <div class="section-head">
+          <h2 id="listTitle">Movimenti</h2>
+          <button id="addButton" class="primary-button" type="button">+ Nuovo</button>
+        </div>
+        <div id="debtList" class="debt-list"></div>
+        <p id="emptyState" class="empty" hidden>Nessun movimento qui. Tocca “+ Nuovo” per aggiungerne uno.</p>
+      </section>
+
+      <section class="friends" aria-labelledby="friendsTitle">
+        <div class="section-head"><h2 id="friendsTitle">Per amico</h2></div>
+        <div id="friendList" class="friend-list"></div>
+        <p id="friendsEmpty" class="empty" hidden>Quando aggiungi un movimento, qui vedrai il riepilogo per amico.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>Gli importi restano nascosti finché non li tocchi. “Devo dare” e “Devo ricevere” non vengono mai compensati.</p>
+    </footer>
+  </div>
+
+  <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
+    <form id="debtForm" method="dialog" novalidate>
+      <div class="sheet-head">
+        <h2 id="debtDialogTitle">Nuovo movimento</h2>
+        <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
+      </div>
+      <label>Amico
+        <input id="friendName" name="friendName" type="text" autocomplete="off" required maxlength="80" placeholder="Nome">
+      </label>
+      <fieldset>
+        <legend>Tipo</legend>
+        <div class="segmented">
+          <label><input type="radio" name="direction" value="owe" checked><span>Devo dare</span></label>
+          <label><input type="radio" name="direction" value="owed"><span>Devo ricevere</span></label>
+        </div>
+      </fieldset>
+      <label>Importo (€)
+        <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0,00">
+      </label>
+      <label>Motivo <span class="optional">(facoltativo)</span>
+        <input id="description" name="description" type="text" autocomplete="off" maxlength="160" placeholder="Per cosa?">
+      </label>
+      <p id="formError" class="error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button id="deleteButton" class="danger-button" type="button" hidden>Elimina</button>
+        <span class="spacer"></span>
+        <button class="ghost-button" type="button" data-close>Annulla</button>
+        <button class="primary-button" type="submit">Salva</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="sheet" aria-labelledby="settingsTitle">
+    <div class="sheet-head">
+      <h2 id="settingsTitle">Collegamento GitHub</h2>
+      <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
+    </div>
+    <p class="muted">Senza collegamento buckme funziona solo su questo dispositivo. Collegando GitHub, i dati vengono salvati nel file <code>debts.json</code> della repository privata indicata qui sotto.</p>
+    <ol class="steps">
+      <li>Su GitHub crea un <strong>fine-grained personal access token</strong>.</li>
+      <li>Limitalo alla sola repository privata dei dati.</li>
+      <li>Dai solo il permesso <strong>Contents: Read and write</strong>.</li>
+      <li>Incolla il token qui: resta salvato solo su questo dispositivo, mai nel codice.</li>
+    </ol>
+    <label>Proprietario GitHub
+      <input id="githubOwner" type="text" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Repository privata dei dati
+      <input id="githubRepo" type="text" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Token GitHub
+      <input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+    </label>
+    <p id="settingsError" class="error" role="alert" hidden></p>
+    <p id="settingsStatus" class="muted" role="status" aria-live="polite"></p>
+    <div class="sheet-actions wrap">
+      <button id="disconnectButton" class="danger-button" type="button">Scollega</button>
+      <span class="spacer"></span>
+      <button id="syncNowButton" class="ghost-button" type="button">Sincronizza ora</button>
+      <button id="connectButton" class="primary-button" type="button">Collega e sincronizza</button>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
