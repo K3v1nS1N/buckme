@@ -1,12 +1,15 @@
 "use strict";
 
-const CACHE = "buckme-v6";
+/* Versione 7: gli asset principali sono richiamati con ?v=7 da index.html,
+   così un vecchio styles.css/app.js rimasto in cache (service worker o HTTP)
+   non può più essere servito al posto di quello nuovo. */
+const CACHE = "buckme-v7";
 const SHELL = [
   ".",
   "index.html",
-  "styles.css",
-  "app.js",
-  "manifest.webmanifest",
+  "styles.css?v=7",
+  "app.js?v=7",
+  "manifest.webmanifest?v=7",
   "favicon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -17,7 +20,22 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE);
+      /* cache:"reload" salta la cache HTTP del browser: gli asset shell
+         vengono scaricati freschi dalla rete, mai riciclati da una
+         copia vecchia. Se uno fallisce, l'installazione si annulla
+         e resta attiva la versione precedente. */
+      const responses = await Promise.all(
+        SHELL.map(async (url) => {
+          const response = await fetch(url, { cache: "reload", credentials: "same-origin" });
+          if (!response.ok) throw new Error(`Shell non scaricata: ${url} (${response.status})`);
+          return [url, response];
+        })
+      );
+      await Promise.all(responses.map(([url, response]) => cache.put(url, response)));
+      await self.skipWaiting();
+    })()
   );
 });
 
@@ -36,7 +54,10 @@ self.addEventListener("fetch", (event) => {
 
   if (event.request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request)
+      /* no-cache: index.html viene rivalidato con il server a ogni apertura,
+         così i riferimenti versionati (?v=7) arrivano subito. Offline si
+         ricade sulla copia in cache. */
+      fetch(event.request, { cache: "no-cache" })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put("index.html", copy));
@@ -47,10 +68,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-while-revalidate: risposta immediata dalla cache, aggiornamento in sottofondo.
+  // Stale-while-revalidate: risposta immediata dalla cache, aggiornamento in
+  // sottofondo rivalidando con il server (no-cache), mai dalla cache HTTP.
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const network = fetch(event.request).then((response) => {
+      const network = fetch(event.request, { cache: "no-cache" }).then((response) => {
         if (response.ok) {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(event.request, copy));

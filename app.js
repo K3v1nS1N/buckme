@@ -699,8 +699,25 @@ document.querySelector("#dismissInstall").addEventListener("click", hideInstallC
 document.querySelector("#closeInstall").addEventListener("click", hideInstallCard);
 
 if ("serviceWorker" in navigator) {
+  /* updateViaCache:"none" + update(): a ogni apertura controlliamo se c'è
+     un service worker nuovo, senza fidarci della cache HTTP. Quando il
+     nuovo service worker prende il controllo (skipWaiting + clients.claim
+     in sw.js) ricarichiamo una sola volta, così Kevin vede subito la
+     versione aggiornata senza cancellare l'app: dati e token in
+     localStorage non vengono toccati. Niente ricarica alla prima
+     installazione o mentre una finestra di modifica è aperta. */
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadingForUpdate) return;
+    if (document.querySelector("dialog[open]")) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch(() => {});
   });
 }
 
