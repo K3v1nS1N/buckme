@@ -9,8 +9,7 @@ const KEYS = {
   owner: "buckme.github.owner",
   repo: "buckme.github.repo",
   sha: "buckme.github.sha",
-  pending: "buckme.pendingSync",
-  installDismissed: "buckme.installDismissed"
+  pending: "buckme.pendingSync"
 };
 
 const PRIORITIES = {
@@ -56,7 +55,8 @@ const el = {
   settingsError: document.querySelector("#settingsError"),
   settingsStatus: document.querySelector("#settingsStatus"),
   installCard: document.querySelector("#installCard"),
-  installButton: document.querySelector("#installButton")
+  installButton: document.querySelector("#installButton"),
+  showInstall: document.querySelector("#showInstall")
 };
 
 function loadDebts() {
@@ -666,28 +666,37 @@ window.addEventListener("online", () => { renderSyncStatus(); scheduleSync(); })
 window.addEventListener("offline", renderSyncStatus);
 
 /* ---------- Installazione PWA ---------- */
+/* La scheda NON appare più da sola all'apertura: si apre solo toccando
+   il piccolo link "Installa buckme sulla Home" in fondo alla pagina. */
 
-function maybeShowInstall() {
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
-  if (standalone || localStorage.getItem(KEYS.installDismissed) === "1") return;
-  el.installCard.hidden = false;
+function isStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
 }
+function showInstallCard() {
+  el.installCard.hidden = false;
+  el.installCard.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function hideInstallCard() {
+  el.installCard.hidden = true;
+}
+if (isStandalone()) el.showInstall.hidden = true;
+el.showInstall.addEventListener("click", showInstallCard);
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   state.deferredInstall = event;
   el.installButton.hidden = false;
-  maybeShowInstall();
+  // Niente apertura automatica: il pulsante si trova nella scheda,
+  // che Kevin apre dal link in fondo quando vuole.
 });
 el.installButton.addEventListener("click", async () => {
   if (!state.deferredInstall) return;
   await state.deferredInstall.prompt();
   state.deferredInstall = null;
   el.installButton.hidden = true;
+  hideInstallCard();
 });
-document.querySelector("#dismissInstall").addEventListener("click", () => {
-  localStorage.setItem(KEYS.installDismissed, "1");
-  el.installCard.hidden = true;
-});
+document.querySelector("#dismissInstall").addEventListener("click", hideInstallCard);
+document.querySelector("#closeInstall").addEventListener("click", hideInstallCard);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -696,5 +705,4 @@ if ("serviceWorker" in navigator) {
 }
 
 render();
-maybeShowInstall();
 if (getToken() && navigator.onLine && isPending()) scheduleSync();

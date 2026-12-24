@@ -81,6 +81,12 @@ h1 {
 .install-card p { margin: 0; color: var(--muted); font-size: .92rem; }
 .install-text { flex: 1; }
 .install-actions { display: grid; gap: 8px; }
+.install-close { align-self: flex-start; min-width: 44px; min-height: 44px; }
+.footer-install-link {
+  margin-top: 10px; min-height: 44px; padding: 10px 14px;
+  border: 0; background: none; color: var(--muted);
+  font-size: .85rem; text-decoration: underline; text-underline-offset: 3px;
+}
 .filters { display: flex; gap: 8px; overflow-x: auto; padding: 22px 0 4px; scrollbar-width: none; }
 .filters::-webkit-scrollbar { display: none; }
 .filter {

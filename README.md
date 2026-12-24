@@ -50,6 +50,6 @@ Al primo collegamento: se nella repository privata esiste già `debts.json`, buc
 ## Installare buckme come PWA
 
 - **iPhone (Safari):** apri l'app, tocca **Condividi** (quadrato con freccia in alto) e poi **Aggiungi alla schermata Home**.
-- **Android (Chrome):** apri l'app e tocca **Installa buckme** nella scheda in app, oppure usa il menu ⋮ → **Installa app** / **Aggiungi a schermata Home**.
+- **Android (Chrome):** apri l'app, scorri in fondo e tocca **Installa buckme sulla Home**, poi **Installa buckme** nella scheda che si apre; oppure usa il menu ⋮ → **Installa app** / **Aggiungi a schermata Home**. La scheda di installazione non appare più da sola all'apertura: si apre solo da quel link in fondo alla pagina.
 
 Una volta installata, buckme si apre a schermo intero con la sua icona rosa e funziona anche senza connessione.
