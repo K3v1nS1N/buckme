@@ -8,10 +8,10 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#100d12">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=11">
-  <link rel="icon" href="favicon.svg?v=11" type="image/svg+xml">
-  <link rel="icon" href="icons/favicon-32.png?v=11" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=11">
+  <link rel="manifest" href="manifest.webmanifest?v=12">
+  <link rel="icon" href="favicon.svg?v=12" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png?v=12" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="debiti">
@@ -23,12 +23,12 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-inner">
-      <img class="welcome-icon" src="favicon.svg?v=11" alt="" width="168" height="168">
+      <img class="welcome-icon" src="favicon.svg?v=12" alt="" width="168" height="168">
       <h2 id="welcomeTitle" class="welcome-name">debiti</h2>
       <p class="welcome-tagline">Debiti e crediti con gli amici</p>
       <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
@@ -38,7 +38,7 @@
   <div class="page">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="favicon.svg?v=11" alt="" width="36" height="36">
+        <img class="brand-icon" src="favicon.svg?v=12" alt="" width="36" height="36">
         <div>
           <h1>debiti</h1>
           <p class="tagline">Debiti e crediti con gli amici</p>
@@ -60,10 +60,6 @@
     </section>
 
 
-    <section class="priority-legend" aria-labelledby="priorityLegendTitle">
-      <h2 id="priorityLegendTitle" class="priority-legend-title">Priorità</h2>
-      <div id="priorityLegend" class="priority-pills" role="group" aria-label="Legenda e filtro per colore"></div>
-    </section>
 
     <nav class="filters" aria-label="Filtri">
       <button type="button" data-filter="open" class="filter is-active">Aperti</button>
@@ -77,6 +73,7 @@
         <div class="section-head">
           <h2 id="listTitle">Movimenti</h2>
         </div>
+        <button id="priorityFilterIndicator" class="priority-filter-indicator" type="button" data-clear-priority-filter hidden></button>
         <div id="debtList" class="debt-list"></div>
         <p id="emptyState" class="empty" hidden>Nessun movimento qui. Tocca “+ Nuovo debito” in basso per aggiungerne uno.</p>
       </section>
@@ -104,6 +101,16 @@
 
     <div class="control-list">
       <section class="control-item">
+        <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyPriority">
+          <span>Priorità colori</span><span class="control-chevron" aria-hidden="true">›</span>
+        </button>
+        <div id="controlBodyPriority" class="control-item-body" hidden>
+          <p class="muted">Tocca un colore per vedere solo i movimenti di quel colore. Toccalo di nuovo per vedere tutto.</p>
+          <div id="priorityLegend" class="priority-pills control-priority-pills" role="group" aria-label="Filtro per colore"></div>
+        </div>
+      </section>
+
+      <section class="control-item">
         <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodySync">
           <span>Sincronizzazione GitHub</span><span class="control-chevron" aria-hidden="true">›</span>
         </button>
@@ -121,7 +128,7 @@
           <p class="muted">Metti l'icona con la D sulla schermata Home dell'iPhone.</p>
           <button id="showInstall" class="ghost-button control-action" type="button">Mostra come</button>
           <section id="installCard" class="install-card" hidden>
-            <img src="favicon.svg?v=11" alt="" width="52" height="52">
+            <img src="favicon.svg?v=12" alt="" width="52" height="52">
             <div class="install-text">
               <h2>Installa debiti</h2>
               <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
@@ -193,7 +200,7 @@
       </section>
     </div>
 
-    <p class="app-version">debiti v11</p>
+    <p class="app-version">debiti v12</p>
   </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
@@ -270,6 +277,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=11" defer></script>
+  <script src="app.js?v=12" defer></script>
 </body>
 </html>

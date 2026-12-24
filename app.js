@@ -43,6 +43,7 @@ const el = {
   emptyState: document.querySelector("#emptyState"),
   friendList: document.querySelector("#friendList"),
   priorityLegend: document.querySelector("#priorityLegend"),
+  priorityFilterIndicator: document.querySelector("#priorityFilterIndicator"),
   friendsEmpty: document.querySelector("#friendsEmpty"),
   debtDialog: document.querySelector("#debtDialog"),
   debtForm: document.querySelector("#debtForm"),
@@ -232,15 +233,24 @@ function render() {
       data-priority-filter="${key}" aria-pressed="${active}"
       aria-label="${active ? "Mostra tutti i colori" : `Vedi solo i movimenti ${info.label.toLowerCase()}`}: ${info.label}, ${info.detail}, ${counts[key]} aperti">
       <span class="priority-dot" aria-hidden="true"></span>
-      <span class="priority-pill-text"><strong>${info.label}</strong></span>
+      <span class="priority-pill-text"><strong>${info.label}</strong><small>${info.detail}</small></span>
       <span class="priority-count" aria-hidden="true">${counts[key]}</span>
     </button>`;
   }).join("");
 
+  const filterEmoji = { green: "🟢", yellow: "🟡", red: "🔴" };
+  el.priorityFilterIndicator.hidden = !state.priorityFilter;
+  if (state.priorityFilter) {
+    const info = PRIORITIES[state.priorityFilter];
+    el.priorityFilterIndicator.className = `priority-filter-indicator priority-${state.priorityFilter}`;
+    el.priorityFilterIndicator.textContent = `Filtro: ${filterEmoji[state.priorityFilter]} ${info.label} ×`;
+    el.priorityFilterIndicator.setAttribute("aria-label", `Filtro colore ${info.label} attivo. Tocca per vedere tutti i colori.`);
+  }
+
   const debts = filteredDebts();
   el.emptyState.hidden = debts.length > 0;
   el.emptyState.textContent = state.priorityFilter
-    ? `Nessun movimento ${PRIORITIES[state.priorityFilter].label.toLowerCase()} qui. Tocca di nuovo il colore in alto per vedere tutti.`
+    ? `Nessun movimento ${PRIORITIES[state.priorityFilter].label.toLowerCase()} qui. Tocca la × sul filtro qui sopra per vedere tutti.`
     : "Nessun movimento qui. Tocca \u201C+ Nuovo debito\u201D in basso per aggiungerne uno.";
   el.debtList.innerHTML = debts.map((d) => {
     const key = `debt-${d.id}`;
@@ -534,6 +544,12 @@ document.addEventListener("click", (event) => {
   if (reveal) {
     const key = reveal.dataset.reveal;
     if (state.revealed.has(key)) state.revealed.delete(key); else state.revealed.add(key);
+    render();
+    return;
+  }
+  const clearPriority = event.target.closest("[data-clear-priority-filter]");
+  if (clearPriority) {
+    state.priorityFilter = null;
     render();
     return;
   }
