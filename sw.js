@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "buckme-v2";
+const CACHE = "buckme-v3";
 const SHELL = [
   ".",
   "index.html",

@@ -13,6 +13,16 @@ const KEYS = {
   installDismissed: "buckme.installDismissed"
 };
 
+const PRIORITIES = {
+  green: { label: "Verde", detail: "può aspettare", rank: 2 },
+  yellow: { label: "Giallo", detail: "media importanza", rank: 1 },
+  red: { label: "Rosso", detail: "da saldare subito", rank: 0 }
+};
+
+function normalizePriority(value) {
+  return value === "yellow" || value === "red" ? value : "green";
+}
+
 const state = {
   debts: loadDebts(),
   filter: "open",
@@ -66,6 +76,7 @@ function normalizeDebts(value) {
       direction: d.direction === "owed" ? "owed" : "owe",
       amountCents: Math.max(0, Math.round(Number(d.amountCents) || 0)),
       description: String(d.description || ""),
+      priority: normalizePriority(d.priority),
       createdAt: d.createdAt || new Date().toISOString(),
       updatedAt: d.updatedAt || d.createdAt || new Date().toISOString(),
       paidAt: d.paidAt || null
@@ -99,10 +110,75 @@ function openTotals() {
 }
 
 function filteredDebts() {
-  const sorted = [...state.debts].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  if (state.filter === "open") return sorted.filter((d) => !d.paidAt);
-  if (state.filter === "paid") return sorted.filter((d) => d.paidAt);
-  return sorted.filter((d) => !d.paidAt && d.direction === state.filter);
+  const byNewest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+  if (state.filter === "paid") {
+    return state.debts.filter((d) => d.paidAt).sort(byNewest);
+  }
+  // Tra gli aperti: prima i rossi, poi i gialli, poi i verdi; a parità, i più recenti.
+  const open = state.debts.filter((d) => !d.paidAt).sort((a, b) =>
+    (PRIORITIES[normalizePriority(a.priority)].rank - PRIORITIES[normalizePriority(b.priority)].rank) || byNewest(a, b));
+  if (state.filter === "open") return open;
+  return open.filter((d) => d.direction === state.filter);
+}
+
+function reminderMessage(debt) {
+  const priority = normalizePriority(debt.priority);
+  const amount = formatEuro(debt.amountCents);
+  const reason = debt.description ? ` per ${debt.description}` : "";
+  if (debt.direction === "owed") {
+    // L'amico deve dare i soldi a Kevin: messaggio da mandare all'amico.
+    if (priority === "red") return `Ciao ${debt.friendName}, ho bisogno di saldare subito i ${amount}${reason}. Riesci a darmeli appena possibile? Fammi sapere, grazie!`;
+    if (priority === "yellow") return `Ciao ${debt.friendName}, ti ricordo i ${amount}${reason}. È di media importanza: riesci a saldarlo appena puoi? Grazie!`;
+    return `Ciao ${debt.friendName}, ti ricordo con calma i ${amount}${reason}. Non c'è fretta: saldalo quando puoi. Grazie!`;
+  }
+  // Kevin deve dare i soldi all'amico: messaggio all'amico per dirgli che lo salda.
+  if (priority === "red") return `Ciao ${debt.friendName}, devo saldarti subito i ${amount}${reason}. Dimmi come preferisci riceverli e te li do appena possibile. Grazie per la pazienza!`;
+  if (priority === "yellow") return `Ciao ${debt.friendName}, ti devo ${amount}${reason}. Voglio saldarlo presto: dimmi come preferisci riceverli. Grazie!`;
+  return `Ciao ${debt.friendName}, ti devo ${amount}${reason}. Non è urgente, ma non me lo dimentico: te lo saldo appena posso. Grazie!`;
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  if (!copied) throw new Error("Copia non riuscita");
+}
+
+async function shareReminder(debt, button) {
+  const text = reminderMessage(debt);
+  const original = button.textContent;
+  const feedback = (label) => {
+    button.textContent = label;
+    setTimeout(() => { button.textContent = original; }, 2200);
+  };
+  // Su iPhone si apre il foglio di condivisione; Kevin sceglie lui dove mandarlo.
+  if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) {
+    try {
+      await navigator.share({ title: "buckme", text });
+      feedback("Promemoria pronto ✓");
+      return;
+    } catch (error) {
+      if (error && error.name === "AbortError") return; // Kevin ha annullato: non fare altro.
+      // Se la condivisione fallisce, si passa alla copia qui sotto.
+    }
+  }
+  try {
+    await copyText(text);
+    feedback("Copiato ✓");
+    el.syncStatus.textContent = "Promemoria copiato: incollalo dove vuoi mandarlo.";
+  } catch {
+    el.syncStatus.textContent = `Promemoria: ${text}`;
+  }
 }
 
 function escapeHtml(value) {
@@ -133,13 +209,18 @@ function render() {
   el.debtList.innerHTML = debts.map((d) => {
     const key = `debt-${d.id}`;
     const directionLabel = d.direction === "owe" ? "Devo dare" : "Devo ricevere";
+    const priority = normalizePriority(d.priority);
+    const priorityInfo = PRIORITIES[priority];
     const meta = [d.description, formatDate(d.createdAt), d.paidAt ? `Saldato il ${formatDate(d.paidAt)}` : ""]
       .filter(Boolean).join(" · ");
     return `
       <article class="debt-card ${d.paidAt ? "is-paid" : ""}">
         <div class="debt-main">
           <div>
-            <p class="direction ${d.direction}">${directionLabel}</p>
+            <div class="debt-tags">
+              <p class="direction ${d.direction}">${directionLabel}</p>
+              <p class="priority-badge priority-${priority}" aria-label="Priorità ${priorityInfo.label}: ${priorityInfo.detail}"><span class="priority-dot" aria-hidden="true"></span>${priorityInfo.label} · ${priorityInfo.detail}</p>
+            </div>
             <h3 class="debt-name">${escapeHtml(d.friendName)}</h3>
             ${meta ? `<p class="debt-meta">${escapeHtml(meta)}</p>` : ""}
           </div>
@@ -147,6 +228,7 @@ function render() {
             aria-label="Mostra o nascondi l'importo per ${escapeHtml(d.friendName)}">${amountText(key, d.amountCents)}</button>
         </div>
         <div class="debt-actions">
+          ${d.paidAt ? "" : `<button class="ghost-button reminder-button" type="button" data-action="reminder" data-id="${escapeHtml(d.id)}" aria-label="Prepara il promemoria ${priorityInfo.label.toLowerCase()} per ${escapeHtml(d.friendName)}">Promemoria</button>`}
           <button class="ghost-button" type="button" data-action="toggle-paid" data-id="${escapeHtml(d.id)}">
             ${d.paidAt ? "Riapri" : "Segna pagato"}
           </button>
@@ -211,6 +293,7 @@ function openDebtDialog(debt = null) {
   el.amount.value = debt ? centsToInput(debt.amountCents) : "";
   el.description.value = debt ? debt.description : "";
   document.querySelector(`input[name="direction"][value="${debt ? debt.direction : "owe"}"]`).checked = true;
+  document.querySelector(`input[name="priority"][value="${debt ? normalizePriority(debt.priority) : "green"}"]`).checked = true;
   el.deleteButton.hidden = !debt;
   el.formError.hidden = true;
   openSheet(el.debtDialog);
@@ -413,6 +496,7 @@ document.addEventListener("click", (event) => {
     const debt = state.debts.find((d) => String(d.id) === actionButton.dataset.id);
     if (!debt) return;
     if (actionButton.dataset.action === "edit") openDebtDialog(debt);
+    if (actionButton.dataset.action === "reminder" && !debt.paidAt) shareReminder(debt, actionButton);
     if (actionButton.dataset.action === "toggle-paid") {
       mutate(() => {
         debt.paidAt = debt.paidAt ? null : new Date().toISOString();
@@ -445,6 +529,7 @@ el.debtForm.addEventListener("submit", (event) => {
   const friendName = el.friendName.value.trim();
   const amountCents = parseAmountToCents(el.amount.value);
   const direction = document.querySelector('input[name="direction"]:checked').value;
+  const priority = normalizePriority(document.querySelector('input[name="priority"]:checked')?.value);
   const description = el.description.value.trim();
   if (!friendName || amountCents === null) {
     el.formError.textContent = "Inserisci il nome dell'amico e un importo valido, per esempio 12,50.";
@@ -455,10 +540,10 @@ el.debtForm.addEventListener("submit", (event) => {
   mutate(() => {
     if (state.editingId !== null) {
       const debt = state.debts.find((d) => d.id === state.editingId);
-      if (debt) Object.assign(debt, { friendName, direction, amountCents, description, updatedAt: now });
+      if (debt) Object.assign(debt, { friendName, direction, amountCents, description, priority, updatedAt: now });
     } else {
       state.debts.unshift({
-        id: crypto.randomUUID(), friendName, direction, amountCents, description,
+        id: crypto.randomUUID(), friendName, direction, amountCents, description, priority,
         createdAt: now, updatedAt: now, paidAt: null
       });
     }

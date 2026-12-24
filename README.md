@@ -5,6 +5,8 @@
 - “Devo dare” e “Devo ricevere” restano sempre separati.
 - Tutti gli importi partono nascosti e si mostrano solo toccandoli.
 - Puoi aggiungere, modificare ed eliminare movimenti, segnarli come pagati o riaprirli, filtrarli e vedere il riepilogo per amico.
+- Ogni movimento ha una priorità a tre livelli: **verde** (può aspettare), **giallo** (media importanza) o **rosso** (da saldare subito). Tra i movimenti aperti i rossi stanno in cima, poi i gialli e i verdi.
+- Il pulsante **Promemoria** su un movimento aperto prepara un messaggio con il tono giusto per il livello scelto — gentile per il verde, medio per il giallo, urgente ma educato per il rosso — e lo condivide o lo copia. Niente viene inviato da solo: sei tu a scegliere dove mandarlo.
 - È una PWA: si installa sulla schermata Home e funziona anche offline.
 
 ## Come è fatta

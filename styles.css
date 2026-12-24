@@ -11,6 +11,9 @@
   --owe: #9a5b4f;
   --owed: #5f7561;
   --danger: #a33b3b;
+  --priority-green: #3f7d4e;
+  --priority-yellow: #9a7414;
+  --priority-red: #b03a3a;
   --shadow: 0 18px 45px rgba(80, 58, 35, .08);
 }
 @media (prefers-color-scheme: dark) {
@@ -25,6 +28,9 @@
     --owe: #d29a8b;
     --owed: #a9bfa9;
     --danger: #e08a8a;
+    --priority-green: #8fce9f;
+    --priority-yellow: #e3c46a;
+    --priority-red: #f09a9a;
     --shadow: none;
   }
 }
@@ -102,6 +108,28 @@ h1 {
 .debt-amount { font-size: 1.55rem; white-space: nowrap; }
 .debt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .debt-actions button { padding: 8px 12px; font-size: .68rem; }
+.debt-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.debt-tags .direction { margin: 0; }
+.priority-badge {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0;
+  border: 1px solid currentColor; border-radius: 999px; padding: 3px 9px;
+  font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.priority-dot {
+  flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%;
+  background: currentColor; font-style: normal;
+}
+.priority-green { color: var(--priority-green); }
+.priority-yellow { color: var(--priority-yellow); }
+.priority-red { color: var(--priority-red); }
+.debt-card.is-paid .priority-badge { opacity: .55; }
+.reminder-button { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.priority-segmented { grid-template-columns: repeat(3, 1fr); }
+.priority-choice { gap: 7px; }
+.priority-help { margin: 8px 0 0; color: var(--muted); font-size: .82rem; }
+.segmented input:checked + .priority-green { border-color: var(--priority-green); background: color-mix(in srgb, var(--priority-green) 12%, transparent); }
+.segmented input:checked + .priority-yellow { border-color: var(--priority-yellow); background: color-mix(in srgb, var(--priority-yellow) 14%, transparent); }
+.segmented input:checked + .priority-red { border-color: var(--priority-red); background: color-mix(in srgb, var(--priority-red) 12%, transparent); }
 .friend-card { display: flex; justify-content: space-between; gap: 16px; padding: 15px 17px; }
 .friend-card h3 { margin: 0; font-size: 1rem; }
 .friend-sums { display: grid; gap: 3px; text-align: right; }
