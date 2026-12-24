@@ -213,11 +213,39 @@ function openDebtDialog(debt = null) {
   document.querySelector(`input[name="direction"][value="${debt ? debt.direction : "owe"}"]`).checked = true;
   el.deleteButton.hidden = !debt;
   el.formError.hidden = true;
-  el.debtDialog.showModal();
-  setTimeout(() => el.friendName.focus(), 50);
+  openSheet(el.debtDialog);
+}
+
+function openSheet(dialog) {
+  document.body.classList.add("sheet-open");
+  if (!dialog.open) dialog.showModal();
 }
 
 function closeDialog(dialog) { if (dialog.open) dialog.close(); }
+
+function syncSheetLock() {
+  const anyOpen = document.querySelector("dialog[open]");
+  document.body.classList.toggle("sheet-open", Boolean(anyOpen));
+}
+
+/* Su iPhone la tastiera riduce l'area visibile: la scheda segue visualViewport. */
+function syncAppHeight() {
+  const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  document.documentElement.style.setProperty("--app-height", `${Math.round(height)}px`);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncAppHeight);
+  window.visualViewport.addEventListener("scroll", syncAppHeight);
+}
+window.addEventListener("orientationchange", () => setTimeout(syncAppHeight, 120));
+syncAppHeight();
+
+document.addEventListener("focusin", (event) => {
+  if (!event.target.matches("input")) return;
+  setTimeout(() => {
+    event.target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, 320);
+});
 
 function mutate(mutator) {
   mutator();
@@ -400,6 +428,14 @@ document.addEventListener("click", (event) => {
 });
 
 document.querySelector("#addButton").addEventListener("click", () => openDebtDialog());
+document.querySelector("#addButtonThumb").addEventListener("click", () => openDebtDialog());
+document.querySelectorAll("dialog.sheet").forEach((dialog) => {
+  dialog.addEventListener("close", syncSheetLock);
+  dialog.addEventListener("cancel", () => setTimeout(syncSheetLock, 0));
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closeDialog(dialog);
+  });
+});
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => closeDialog(button.closest("dialog")));
 });
@@ -444,7 +480,7 @@ document.querySelector("#settingsButton").addEventListener("click", () => {
   el.githubToken.value = getToken();
   el.settingsError.hidden = true;
   renderSyncStatus();
-  el.settingsDialog.showModal();
+  openSheet(el.settingsDialog);
 });
 
 document.querySelector("#connectButton").addEventListener("click", async () => {

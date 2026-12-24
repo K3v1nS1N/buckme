@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>buckme</title>
   <meta name="description" content="buckme — debiti e crediti con gli amici, in modo semplice e privato.">
-  <meta name="theme-color" content="#f7c8d8">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7c8d8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
+  <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -85,14 +87,19 @@
     </footer>
   </div>
 
+  <div class="thumb-bar">
+    <button id="addButtonThumb" class="primary-button thumb-add" type="button">+ Nuovo debito</button>
+  </div>
+
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
     <form id="debtForm" method="dialog" novalidate>
       <div class="sheet-head">
         <h2 id="debtDialogTitle">Nuovo movimento</h2>
         <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
       </div>
       <label>Amico
-        <input id="friendName" name="friendName" type="text" autocomplete="off" required maxlength="80" placeholder="Nome">
+        <input id="friendName" name="friendName" type="text" autocomplete="name" autocapitalize="words" autocorrect="off" enterkeyhint="next" required maxlength="80" placeholder="Nome">
       </label>
       <fieldset>
         <legend>Tipo</legend>
@@ -102,10 +109,10 @@
         </div>
       </fieldset>
       <label>Importo (€)
-        <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" required placeholder="0,00">
+        <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" enterkeyhint="next" required placeholder="0,00">
       </label>
       <label>Motivo <span class="optional">(facoltativo)</span>
-        <input id="description" name="description" type="text" autocomplete="off" maxlength="160" placeholder="Per cosa?">
+        <input id="description" name="description" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="160" placeholder="Per cosa?">
       </label>
       <p id="formError" class="error" role="alert" hidden></p>
       <div class="sheet-actions">
@@ -118,6 +125,7 @@
   </dialog>
 
   <dialog id="settingsDialog" class="sheet" aria-labelledby="settingsTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
     <div class="sheet-head">
       <h2 id="settingsTitle">Collegamento GitHub</h2>
       <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
@@ -130,13 +138,13 @@
       <li>Incolla il token qui: resta salvato solo su questo dispositivo, mai nel codice.</li>
     </ol>
     <label>Proprietario GitHub
-      <input id="githubOwner" type="text" autocomplete="off" spellcheck="false">
+      <input id="githubOwner" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
     </label>
     <label>Repository privata dei dati
-      <input id="githubRepo" type="text" autocomplete="off" spellcheck="false">
+      <input id="githubRepo" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
     </label>
     <label>Token GitHub
-      <input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+      <input id="githubToken" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="github_pat_…">
     </label>
     <p id="settingsError" class="error" role="alert" hidden></p>
     <p id="settingsStatus" class="muted" role="status" aria-live="polite"></p>
