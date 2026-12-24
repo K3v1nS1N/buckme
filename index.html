@@ -8,7 +8,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7c8d8">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=7">
+  <link rel="manifest" href="manifest.webmanifest?v=8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -16,9 +16,25 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="buckme">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <script>
+    /* Tema salvato sul dispositivo: applicato subito, prima del disegno. */
+    try {
+      var savedTheme = localStorage.getItem("buckme.theme");
+      if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
+  <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="welcome-inner">
+      <img class="welcome-icon" src="icons/icon-512.png" alt="" width="168" height="168">
+      <h2 id="welcomeTitle" class="welcome-name">buckme</h2>
+      <p class="welcome-tagline">Debiti e crediti con gli amici</p>
+      <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
+    </div>
+  </div>
+  <noscript><style>.welcome { display: none !important; }</style></noscript>
   <div class="page">
     <header class="topbar">
       <div class="brand">
@@ -28,7 +44,6 @@
           <p class="tagline">Debiti e crediti con gli amici</p>
         </div>
       </div>
-      <button id="settingsButton" class="ghost-button" type="button" aria-haspopup="dialog">GitHub</button>
     </header>
 
     <p id="syncStatus" class="sync-status" role="status" aria-live="polite"></p>
@@ -46,18 +61,6 @@
       </article>
     </section>
 
-    <section id="installCard" class="install-card" hidden>
-      <img src="icons/icon-192.png" alt="" width="52" height="52">
-      <div class="install-text">
-        <h2>Installa buckme</h2>
-        <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
-      </div>
-      <div class="install-actions">
-        <button id="installButton" class="primary-button" type="button" hidden>Installa buckme</button>
-        <button id="dismissInstall" class="ghost-button" type="button">Chiudi</button>
-      </div>
-      <button id="closeInstall" class="icon-button install-close" type="button" aria-label="Chiudi la scheda di installazione">×</button>
-    </section>
 
     <section class="priority-legend" aria-labelledby="priorityLegendTitle">
       <h2 id="priorityLegendTitle" class="priority-legend-title">Priorità — tocca un colore per vedere solo quelli</h2>
@@ -90,13 +93,89 @@
 
     <footer>
       <p>Gli importi restano nascosti finché non li tocchi. “Devo dare” e “Devo ricevere” non vengono mai compensati. Tra gli aperti, i rossi stanno in cima, poi i gialli e i verdi.</p>
-      <button id="showInstall" class="footer-install-link" type="button">Installa buckme sulla Home</button>
     </footer>
   </div>
 
   <div class="thumb-bar">
     <button id="addButtonThumb" class="primary-button thumb-add" type="button">+ Nuovo debito</button>
+    <button id="controlButton" class="ghost-button thumb-settings" type="button" aria-haspopup="dialog">⚙ Impostazioni</button>
   </div>
+
+  <dialog id="controlDialog" class="sheet" aria-labelledby="controlTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="controlTitle">Impostazioni</h2>
+      <button class="icon-button" type="button" data-close aria-label="Chiudi le impostazioni">×</button>
+    </div>
+
+    <section class="control-row">
+      <div class="control-text">
+        <h3>Sincronizzazione GitHub</h3>
+        <p id="controlSyncStatus" class="muted" role="status" aria-live="polite"></p>
+      </div>
+      <button id="openGithubButton" class="ghost-button" type="button">Gestisci</button>
+    </section>
+
+    <section class="control-row" id="installRow">
+      <div class="control-text">
+        <h3>Installa buckme sulla Home</h3>
+        <p class="muted">Metti l'icona rosa sulla schermata Home dell'iPhone.</p>
+      </div>
+      <button id="showInstall" class="ghost-button" type="button">Mostra come</button>
+    </section>
+    <section id="installCard" class="install-card" hidden>
+      <img src="icons/icon-192.png" alt="" width="52" height="52">
+      <div class="install-text">
+        <h2>Installa buckme</h2>
+        <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
+      </div>
+      <div class="install-actions">
+        <button id="installButton" class="primary-button" type="button" hidden>Installa buckme</button>
+        <button id="dismissInstall" class="ghost-button" type="button">Chiudi</button>
+      </div>
+      <button id="closeInstall" class="icon-button install-close" type="button" aria-label="Chiudi la scheda di installazione">×</button>
+    </section>
+
+    <fieldset class="control-block">
+      <legend>Tema</legend>
+      <div class="segmented theme-segmented">
+        <label><input type="radio" name="theme" value="auto" checked><span>Automatico</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Chiaro</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Scuro</span></label>
+      </div>
+    </fieldset>
+
+    <section class="control-row">
+      <div class="control-text">
+        <h3>Mostra sempre gli importi</h3>
+        <p class="muted">Spento: gli importi restano nascosti finché non li tocchi.</p>
+      </div>
+      <label class="switch">
+        <input id="showAmountsToggle" type="checkbox" aria-label="Mostra sempre gli importi">
+        <span class="switch-track" aria-hidden="true"></span>
+      </label>
+    </section>
+
+    <section class="control-row">
+      <div class="control-text">
+        <h3>Schermata di benvenuto</h3>
+        <p class="muted">All'apertura mostra l'icona di buckme e il pulsante Entra.</p>
+      </div>
+      <label class="switch">
+        <input id="welcomeToggle" type="checkbox" checked aria-label="Schermata di benvenuto">
+        <span class="switch-track" aria-hidden="true"></span>
+      </label>
+    </section>
+
+    <section class="control-block">
+      <h3>Promemoria colori</h3>
+      <p class="muted reminder-info">🔴 Rossi: Luis te li ricorda in chat ogni 24 ore<br>
+      🟡 Gialli: ogni 31 giorni<br>
+      🟢 Verdi: nessun promemoria</p>
+    </section>
+
+    <p class="app-version">buckme v8</p>
+  </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
     <div class="sheet-grabber" aria-hidden="true"></div>
@@ -172,6 +251,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=7" defer></script>
+  <script src="app.js?v=8" defer></script>
 </body>
 </html>

@@ -9,7 +9,10 @@ const KEYS = {
   owner: "buckme.github.owner",
   repo: "buckme.github.repo",
   sha: "buckme.github.sha",
-  pending: "buckme.pendingSync"
+  pending: "buckme.pendingSync",
+  theme: "buckme.theme",
+  showAmounts: "buckme.showAmounts",
+  welcome: "buckme.welcome"
 };
 
 const PRIORITIES = {
@@ -30,7 +33,8 @@ const state = {
   editingId: null,
   syncing: false,
   syncTimer: null,
-  deferredInstall: null
+  deferredInstall: null,
+  showAmounts: localStorage.getItem(KEYS.showAmounts) === "1"
 };
 
 const el = {
@@ -56,7 +60,12 @@ const el = {
   settingsStatus: document.querySelector("#settingsStatus"),
   installCard: document.querySelector("#installCard"),
   installButton: document.querySelector("#installButton"),
-  showInstall: document.querySelector("#showInstall")
+  showInstall: document.querySelector("#showInstall"),
+  controlDialog: document.querySelector("#controlDialog"),
+  controlSyncStatus: document.querySelector("#controlSyncStatus"),
+  showAmountsToggle: document.querySelector("#showAmountsToggle"),
+  welcomeScreen: document.querySelector("#welcomeScreen"),
+  welcomeToggle: document.querySelector("#welcomeToggle")
 };
 
 function loadDebts() {
@@ -101,7 +110,7 @@ function formatEuro(cents) {
 }
 
 function amountText(key, cents) {
-  return state.revealed.has(key) ? formatEuro(cents) : "•••• €";
+  return state.showAmounts || state.revealed.has(key) ? formatEuro(cents) : "•••• €";
 }
 
 function openTotals() {
@@ -298,6 +307,7 @@ function renderSyncStatus(message) {
   if (message) {
     el.syncStatus.textContent = message;
     el.settingsStatus.textContent = message;
+    el.controlSyncStatus.textContent = message;
     return;
   }
   let text;
@@ -308,6 +318,7 @@ function renderSyncStatus(message) {
   else text = "Dati sincronizzati con la repository privata GitHub.";
   el.syncStatus.textContent = text;
   el.settingsStatus.textContent = text;
+  el.controlSyncStatus.textContent = text;
 }
 
 function parseAmountToCents(raw) {
@@ -571,6 +582,18 @@ document.querySelectorAll("dialog.sheet").forEach((dialog) => {
     if (event.target === dialog) closeDialog(dialog);
   });
 });
+document.querySelectorAll("dialog.sheet .sheet-grabber").forEach((grabber) => {
+  let startY = null;
+  grabber.addEventListener("pointerdown", (event) => { startY = event.clientY; });
+  grabber.addEventListener("pointermove", (event) => {
+    if (startY !== null && event.clientY - startY > 70) {
+      startY = null;
+      closeDialog(grabber.closest("dialog"));
+    }
+  });
+  grabber.addEventListener("pointerup", () => { startY = null; });
+  grabber.addEventListener("pointercancel", () => { startY = null; });
+});
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => closeDialog(button.closest("dialog")));
 });
@@ -610,13 +633,83 @@ el.deleteButton.addEventListener("click", () => {
   }
 });
 
-document.querySelector("#settingsButton").addEventListener("click", () => {
+document.querySelector("#controlButton").addEventListener("click", () => {
+  syncControlPanel();
+  renderSyncStatus();
+  openSheet(el.controlDialog);
+});
+
+document.querySelector("#openGithubButton").addEventListener("click", () => {
   el.githubOwner.value = getOwner();
   el.githubRepo.value = getRepo();
   el.githubToken.value = getToken();
   el.settingsError.hidden = true;
   renderSyncStatus();
+  closeDialog(el.controlDialog);
   openSheet(el.settingsDialog);
+});
+
+/* ---------- Pannello di controllo: tema e importi ---------- */
+
+function getTheme() {
+  const saved = localStorage.getItem(KEYS.theme);
+  return saved === "light" || saved === "dark" ? saved : "auto";
+}
+
+function applyTheme(theme) {
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  const dark = theme === "dark" ||
+    (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    meta.content = dark ? "#0d0c0b" : "#f7c8d8";
+  });
+}
+
+function syncControlPanel() {
+  document.querySelector(`input[name="theme"][value="${getTheme()}"]`).checked = true;
+  el.showAmountsToggle.checked = state.showAmounts;
+  el.welcomeToggle.checked = localStorage.getItem(KEYS.welcome) !== "0";
+}
+
+document.querySelectorAll('input[name="theme"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    if (!radio.checked) return;
+    if (radio.value === "auto") localStorage.removeItem(KEYS.theme);
+    else localStorage.setItem(KEYS.theme, radio.value);
+    applyTheme(radio.value);
+  });
+});
+
+el.showAmountsToggle.addEventListener("change", () => {
+  state.showAmounts = el.showAmountsToggle.checked;
+  if (state.showAmounts) localStorage.setItem(KEYS.showAmounts, "1");
+  else localStorage.removeItem(KEYS.showAmounts);
+  render();
+});
+
+applyTheme(getTheme());
+
+/* ---------- Schermata di benvenuto ---------- */
+/* A ogni apertura: icona grande e pulsante Entra, niente debiti in vista.
+   La sync parte comunque dietro. Si può spegnere dalle Impostazioni. */
+if (localStorage.getItem(KEYS.welcome) === "0") {
+  el.welcomeScreen.hidden = true;
+} else {
+  document.body.classList.add("welcome-open");
+  setTimeout(() => document.querySelector("#welcomeEnter").focus({ preventScroll: true }), 60);
+}
+document.querySelector("#welcomeEnter").addEventListener("click", () => {
+  el.welcomeScreen.classList.add("is-leaving");
+  setTimeout(() => {
+    el.welcomeScreen.hidden = true;
+    el.welcomeScreen.classList.remove("is-leaving");
+    document.body.classList.remove("welcome-open");
+  }, 320);
+});
+el.welcomeToggle.addEventListener("change", () => {
+  if (el.welcomeToggle.checked) localStorage.removeItem(KEYS.welcome);
+  else localStorage.setItem(KEYS.welcome, "0");
 });
 
 document.querySelector("#connectButton").addEventListener("click", async () => {
@@ -666,27 +759,29 @@ window.addEventListener("online", () => { renderSyncStatus(); scheduleSync(); })
 window.addEventListener("offline", renderSyncStatus);
 
 /* ---------- Installazione PWA ---------- */
-/* La scheda NON appare più da sola all'apertura: si apre solo toccando
-   il piccolo link "Installa buckme sulla Home" in fondo alla pagina. */
+/* La scheda NON appare più da sola: si apre solo dal pannello
+   Impostazioni, con "Mostra come" nella riga Installa buckme. */
 
 function isStandalone() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
 }
 function showInstallCard() {
-  el.installCard.hidden = false;
-  el.installCard.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.installCard.hidden = !el.installCard.hidden;
+  if (!el.installCard.hidden) {
+    el.installCard.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 }
 function hideInstallCard() {
   el.installCard.hidden = true;
 }
-if (isStandalone()) el.showInstall.hidden = true;
+if (isStandalone()) document.querySelector("#installRow").hidden = true;
 el.showInstall.addEventListener("click", showInstallCard);
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   state.deferredInstall = event;
   el.installButton.hidden = false;
   // Niente apertura automatica: il pulsante si trova nella scheda,
-  // che Kevin apre dal link in fondo quando vuole.
+  // che Kevin apre dal pannello Impostazioni quando vuole.
 });
 el.installButton.addEventListener("click", async () => {
   if (!state.deferredInstall) return;

@@ -3,7 +3,7 @@
 /* Versione 7: gli asset principali sono richiamati con ?v=7 da index.html,
    così un vecchio styles.css/app.js rimasto in cache (service worker o HTTP)
    non può più essere servito al posto di quello nuovo. */
-const CACHE = "buckme-v7";
+const CACHE = "buckme-v8";
 const SHELL = [
   ".",
   "index.html",
