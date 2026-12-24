@@ -1,21 +1,21 @@
 "use strict";
 
-/* Versione 10: gli asset principali sono richiamati con ?v=10 da index.html,
+/* Versione 11: gli asset principali sono richiamati con ?v=11 da index.html,
    così un vecchio styles.css/app.js rimasto in cache (service worker o HTTP)
    non può più essere servito al posto di quello nuovo. */
-const CACHE = "buckme-v10";
+const CACHE = "debiti-v11";
 const SHELL = [
   ".",
   "index.html",
-  "styles.css?v=10",
-  "app.js?v=10",
-  "manifest.webmanifest?v=10",
-  "favicon.svg",
-  "icons/icon-192.png",
-  "icons/icon-512.png",
-  "icons/icon-maskable-512.png",
-  "icons/apple-touch-icon.png",
-  "icons/favicon-32.png"
+  "styles.css?v=11",
+  "app.js?v=11",
+  "manifest.webmanifest?v=11",
+  "favicon.svg?v=11",
+  "icons/icon-192.png?v=11",
+  "icons/icon-512.png?v=11",
+  "icons/icon-maskable-512.png?v=11",
+  "icons/apple-touch-icon.png?v=11",
+  "icons/favicon-32.png?v=11"
 ];
 
 self.addEventListener("install", (event) => {
@@ -55,7 +55,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode === "navigate") {
     event.respondWith(
       /* no-cache: index.html viene rivalidato con il server a ogni apertura,
-         così i riferimenti versionati (?v=10) arrivano subito. Offline si
+         così i riferimenti versionati (?v=11) arrivano subito. Offline si
          ricade sulla copia in cache. */
       fetch(event.request, { cache: "no-cache" })
         .then((response) => {

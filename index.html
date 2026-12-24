@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>buckme</title>
-  <meta name="description" content="buckme — debiti e crediti con gli amici, in modo semplice e privato.">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7c8d8">
+  <title>debiti</title>
+  <meta name="description" content="debiti — debiti e crediti con gli amici, in modo semplice e privato.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#100d12">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=10">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest?v=11">
+  <link rel="icon" href="favicon.svg?v=11" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png?v=11" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=11">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="buckme">
+  <meta name="apple-mobile-web-app-title" content="debiti">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <script>
     /* Tema salvato sul dispositivo: applicato subito, prima del disegno. */
@@ -23,13 +23,13 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-inner">
-      <img class="welcome-icon" src="icons/icon-512.png" alt="" width="168" height="168">
-      <h2 id="welcomeTitle" class="welcome-name">buckme</h2>
+      <img class="welcome-icon" src="favicon.svg?v=11" alt="" width="168" height="168">
+      <h2 id="welcomeTitle" class="welcome-name">debiti</h2>
       <p class="welcome-tagline">Debiti e crediti con gli amici</p>
       <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
     </div>
@@ -38,9 +38,9 @@
   <div class="page">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="icons/icon-192.png" alt="" width="36" height="36">
+        <img class="brand-icon" src="favicon.svg?v=11" alt="" width="36" height="36">
         <div>
-          <h1>buckme</h1>
+          <h1>debiti</h1>
           <p class="tagline">Debiti e crediti con gli amici</p>
         </div>
       </div>
@@ -115,19 +115,19 @@
 
       <section class="control-item" id="installRow">
         <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyInstall">
-          <span>Installa buckme sulla Home</span><span class="control-chevron" aria-hidden="true">›</span>
+          <span>Installa debiti sulla Home</span><span class="control-chevron" aria-hidden="true">›</span>
         </button>
         <div id="controlBodyInstall" class="control-item-body" hidden>
-          <p class="muted">Metti l'icona rosa sulla schermata Home dell'iPhone.</p>
+          <p class="muted">Metti l'icona con la D sulla schermata Home dell'iPhone.</p>
           <button id="showInstall" class="ghost-button control-action" type="button">Mostra come</button>
           <section id="installCard" class="install-card" hidden>
-            <img src="icons/icon-192.png" alt="" width="52" height="52">
+            <img src="favicon.svg?v=11" alt="" width="52" height="52">
             <div class="install-text">
-              <h2>Installa buckme</h2>
+              <h2>Installa debiti</h2>
               <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
             </div>
             <div class="install-actions">
-              <button id="installButton" class="primary-button" type="button" hidden>Installa buckme</button>
+              <button id="installButton" class="primary-button" type="button" hidden>Installa debiti</button>
               <button id="dismissInstall" class="ghost-button" type="button">Chiudi</button>
             </div>
             <button id="closeInstall" class="icon-button install-close" type="button" aria-label="Chiudi la scheda di installazione">×</button>
@@ -172,7 +172,7 @@
         </button>
         <div id="controlBodyWelcome" class="control-item-body" hidden>
           <div class="control-inline">
-            <p class="muted">All'apertura mostra l'icona di buckme e il pulsante Entra.</p>
+            <p class="muted">All'apertura mostra il logo D di debiti e il pulsante Entra.</p>
             <label class="switch">
               <input id="welcomeToggle" type="checkbox" checked aria-label="Schermata di benvenuto">
               <span class="switch-track" aria-hidden="true"></span>
@@ -193,7 +193,7 @@
       </section>
     </div>
 
-    <p class="app-version">buckme v10</p>
+    <p class="app-version">debiti v11</p>
   </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
@@ -244,7 +244,7 @@
       <h2 id="settingsTitle">Collegamento GitHub</h2>
       <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
     </div>
-    <p class="muted">Senza collegamento buckme funziona solo su questo dispositivo. Collegando GitHub, i dati vengono salvati nel file <code>debts.json</code> della repository privata indicata qui sotto.</p>
+    <p class="muted">Senza collegamento debiti funziona solo su questo dispositivo. Collegando GitHub, i dati vengono salvati nel file <code>debts.json</code> della repository privata indicata qui sotto.</p>
     <ol class="steps">
       <li>Su GitHub crea un <strong>fine-grained personal access token</strong>.</li>
       <li>Limitalo alla sola repository privata dei dati.</li>
@@ -270,6 +270,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=10" defer></script>
+  <script src="app.js?v=11" defer></script>
 </body>
 </html>

@@ -184,7 +184,7 @@ async function shareReminder(debt, button) {
   // Su iPhone si apre il foglio di condivisione; Kevin sceglie lui dove mandarlo.
   if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) {
     try {
-      await navigator.share({ title: "buckme", text });
+      await navigator.share({ title: "debiti", text });
       feedback("Promemoria pronto ✓");
       return;
     } catch (error) {
@@ -430,7 +430,7 @@ async function fetchRemote(owner, repo, token) {
 
 async function putRemote(owner, repo, token, debts, sha) {
   const body = {
-    message: "Aggiorna i dati di buckme",
+    message: "Aggiorna i dati di debiti",
     content: encodeBase64Utf8(JSON.stringify({ version: 1, debts }, null, 2) + "\n")
   };
   if (sha) body.sha = sha;
@@ -783,7 +783,7 @@ window.addEventListener("offline", renderSyncStatus);
 
 /* ---------- Installazione PWA ---------- */
 /* La scheda NON appare più da sola: si apre solo dal pannello
-   Impostazioni, con "Mostra come" nella riga Installa buckme. */
+   Impostazioni, con "Mostra come" nella riga Installa debiti. */
 
 function isStandalone() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
