@@ -44,6 +44,8 @@ const state = {
   priorityFilter: null,
   categoryFilter: null,
   editingCategoryId: null,
+  categoryDetailId: null,
+  budgetEditingId: null,
   revealed: new Set(),
   query: "",
   detailId: null,
@@ -96,6 +98,8 @@ const el = {
   statsBody: document.querySelector("#statsBody"),
   detailDialog: document.querySelector("#detailDialog"),
   detailBody: document.querySelector("#detailBody"),
+  categoryDialog: document.querySelector("#categoryDialog"),
+  categoryDetailBody: document.querySelector("#categoryDetailBody"),
   paymentDialog: document.querySelector("#paymentDialog"),
   paymentForm: document.querySelector("#paymentForm"),
   paymentAmount: document.querySelector("#paymentAmount"),
@@ -268,6 +272,60 @@ function computeStats(debts, categories) {
     .map((c) => ({ ...c, max: Math.max(c.owe, c.owed) }))
     .sort((a, b) => b.max - a.max);
   return { totals, colors, friends, months, paidCount, categories: categoryList };
+}
+
+function recentYearMonths(yearMonth, count) {
+  const [y, m] = String(yearMonth).split("-").map(Number);
+  const out = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const date = new Date(y, m - 1 - i, 1);
+    out.push(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`);
+  }
+  return out;
+}
+function categoryInsights(debts, categories, yearMonth) {
+  const cats = allCategories(categories);
+  const budgets = normalizeCategories(categories).budgets;
+  const byNewest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+  const cards = cats.map((cat) => {
+    const mine = debts.filter((d) => categoryOf(d, categories).id === cat.id);
+    const open = mine.filter(isOpenDebt).sort((a, b) =>
+      (PRIORITIES[normalizePriority(a.priority)].rank - PRIORITIES[normalizePriority(b.priority)].rank) || byNewest(a, b));
+    const paid = mine.filter((d) => !isOpenDebt(d)).sort(byNewest);
+    const budget = budgets[cat.id];
+    const budgetCents = budget && !budget.deleted ? budget.amountCents : 0;
+    const monthCents = budgetSpentCents(debts, cat.id, yearMonth);
+    const byFriend = new Map();
+    for (const d of open) {
+      const key = d.friendName.toLocaleLowerCase("it-IT");
+      if (!byFriend.has(key)) byFriend.set(key, { name: d.friendName, owe: 0, owed: 0, count: 0 });
+      const entry = byFriend.get(key);
+      entry[d.direction] += remainingCentsOf(d);
+      entry.count += 1;
+    }
+    return {
+      id: cat.id, name: cat.name, icon: cat.icon,
+      isCustom: normalizeCategories(categories).custom.some((c) => c.id === cat.id && !c.deleted),
+      open, paid, recent: [...mine].sort(byNewest).slice(0, 3),
+      openCount: open.length, paidCount: paid.length,
+      oweRest: open.filter((d) => d.direction === "owe").reduce((s, d) => s + remainingCentsOf(d), 0),
+      owedRest: open.filter((d) => d.direction === "owed").reduce((s, d) => s + remainingCentsOf(d), 0),
+      monthCents, budgetCents, overBudget: budgetCents > 0 && monthCents > budgetCents,
+      friends: [...byFriend.values()].sort((a, b) => Math.max(b.owe, b.owed) - Math.max(a.owe, a.owed)),
+      trend: recentYearMonths(yearMonth, 6).map((month) => ({
+        month, cents: budgetSpentCents(debts, cat.id, month)
+      }))
+    };
+  });
+  const monthTotal = cards.reduce((s, c) => s + c.monthCents, 0);
+  const top = [...cards].sort((a, b) =>
+    (b.monthCents - a.monthCents) || (Math.max(b.oweRest, b.owedRest) - Math.max(a.oweRest, a.owedRest)))[0] || null;
+  return {
+    cards, monthTotal,
+    top: top && (top.monthCents > 0 || top.openCount > 0) ? top : null,
+    budgetsSet: cards.filter((c) => c.budgetCents > 0).length,
+    budgetsOver: cards.filter((c) => c.overBudget).length
+  };
 }
 /* PURE-LOGIC-END */
 
@@ -550,6 +608,7 @@ function render() {
     el.categoryFilterIndicator.setAttribute("aria-label", "Filtro categoria attivo. Tocca per vedere tutte le categorie.");
   }
   renderCategoriesPanel();
+  if (el.categoryDialog && el.categoryDialog.open && state.categoryDetailId) renderCategoryDetail();
 
   const debts = filteredDebts();
   el.emptyState.hidden = debts.length > 0;
@@ -651,53 +710,82 @@ function renderCategoryChips(selectedId) {
       <span class="category-chip">${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}</span></label>`).join("");
 }
 
+function budgetEditorHtml(card) {
+  return `<div class="budget-edit" data-budget-scope>
+    <label class="budget-label">Budget mensile (€)
+      <input type="text" inputmode="decimal" autocomplete="off" placeholder="Nessuno"
+        value="${card.budgetCents ? centsToInput(card.budgetCents) : ""}" data-budget-input="${escapeHtml(card.id)}"
+        aria-label="Budget mensile per ${escapeHtml(card.name)}">
+    </label>
+    <button type="button" class="ghost-button budget-save" data-budget-save="${escapeHtml(card.id)}">Imposta</button>
+  </div>
+  <p class="muted budget-help">Conta le quote e i debiti creati nel mese in questa categoria. Campo vuoto + Imposta = niente budget.</p>`;
+}
+
+function budgetBarHtml(card, keyPrefix) {
+  if (!card.budgetCents) return "";
+  const pct = Math.min(100, Math.round(card.monthCents / card.budgetCents * 100));
+  const key = `${keyPrefix}-${card.id}`;
+  return `<div class="budget-wrap">
+    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"
+      aria-label="Budget ${escapeHtml(card.name)}: ${pct}% usato questo mese">
+      <span class="progress-fill${card.overBudget ? " is-over" : ""}" style="width:${pct}%"></span>
+    </div>
+    <p class="progress-text"><button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}">${amountText(key, card.monthCents)}</button>
+      di <button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}">${amountText(key, card.budgetCents)}</button>
+      questo mese${card.overBudget ? " · <strong>budget superato</strong>" : ""}</p>
+  </div>`;
+}
+
+function restText(card, key) {
+  const parts = [];
+  if (card.oweRest) parts.push(`<span class="cat-rest-line"><small>Devo dare</small><button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}-owe">${amountText(`${key}-owe`, card.oweRest)}</button></span>`);
+  if (card.owedRest) parts.push(`<span class="cat-rest-line"><small>Devo ricevere</small><button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}-owed">${amountText(`${key}-owed`, card.owedRest)}</button></span>`);
+  return parts.length ? parts.join("") : `<span class="cat-rest-line"><small>Resto aperto</small><span class="cat-zero">Niente</span></span>`;
+}
+
+function miniMovementHtml(d, keyPrefix) {
+  const key = `${keyPrefix}-${d.id}`;
+  const open = isOpenDebt(d);
+  return `<div class="cat-mini">
+    <button type="button" class="cat-mini-main" data-action="detail" data-id="${escapeHtml(d.id)}"
+      aria-label="Apri il dettaglio di ${escapeHtml(d.friendName)}">
+      <span class="cat-mini-dot priority-${normalizePriority(d.priority)}" aria-hidden="true"></span>
+      <span class="cat-mini-text"><strong>${escapeHtml(d.friendName)}</strong>
+      <small>${d.direction === "owe" ? "Devo dare" : "Devo ricevere"}${open ? "" : " · saldato"}${d.description ? ` · ${escapeHtml(d.description)}` : ""}</small></span>
+    </button>
+    <button class="amount cat-mini-amount" type="button" data-reveal="${escapeHtml(key)}"
+      aria-label="Mostra o nascondi l'importo di ${escapeHtml(d.friendName)}">${amountText(key, open ? remainingCentsOf(d) : d.amountCents)}</button>
+  </div>`;
+}
+
 function renderCategoriesPanel() {
   if (!el.categoriesBody) return;
   const month = currentYearMonth();
   const monthName = new Intl.DateTimeFormat("it-IT", { month: "long" }).format(new Date());
   const editing = state.categories.custom.find((c) => c.id === state.editingCategoryId && !c.deleted);
+  const insights = categoryInsights(state.debts, state.categories, month);
   // Conserva ciò che Kevin sta scrivendo (budget, nome categoria) tra un render e l'altro.
   const draftBudgets = {};
   el.categoriesBody.querySelectorAll("[data-budget-input]").forEach((input) => {
     draftBudgets[input.dataset.budgetInput] = input.value;
   });
   const draftName = el.categoriesBody.querySelector("#customCategoryName")?.value;
+  const top = insights.top;
   el.categoriesBody.innerHTML = `
-    <p class="muted">Tocca una categoria per vedere solo quei movimenti. Il budget conta le quote e i debiti creati in ${escapeHtml(monthName)} in quella categoria.</p>
-    ${allCategories(state.categories).map((cat) => {
-      const budget = state.categories.budgets[cat.id];
-      const budgetCents = budget && !budget.deleted ? budget.amountCents : 0;
-      const spent = budgetSpentCents(state.debts, cat.id, month);
-      const over = budgetCents > 0 && spent > budgetCents;
-      const pct = budgetCents ? Math.min(100, Math.round(spent / budgetCents * 100)) : 0;
-      const isCustom = state.categories.custom.some((c) => c.id === cat.id && !c.deleted);
-      const key = `budget-${cat.id}`;
-      return `<div class="category-row${state.categoryFilter === cat.id ? " is-active" : ""}">
-        <button type="button" class="category-main" data-category-filter="${escapeHtml(cat.id)}"
-          aria-label="${state.categoryFilter === cat.id ? "Mostra tutte le categorie" : `Vedi solo i movimenti ${escapeHtml(cat.name)}`}">
-          <span class="category-main-name">${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}</span>
-          <span class="category-main-hint">${state.categoryFilter === cat.id ? "Filtro attivo ×" : "Tocca per filtrare"}</span>
-        </button>
-        ${budgetCents ? `<div class="budget-wrap">
-          <div class="progress-track" aria-hidden="true"><span class="progress-fill${over ? " is-over" : ""}" style="width:${pct}%"></span></div>
-          <p class="progress-text">${amountText(key, spent)} di ${amountText(key, budgetCents)} questo mese${over ? " · budget superato" : ""}</p>
-        </div>` : ""}
-        <div class="budget-edit">
-          <label class="budget-label">Budget mensile (€)
-            <input type="text" inputmode="decimal" autocomplete="off" placeholder="Nessuno"
-              value="${budgetCents ? centsToInput(budgetCents) : ""}" data-budget-input="${escapeHtml(cat.id)}"
-              aria-label="Budget mensile per ${escapeHtml(cat.name)}">
-          </label>
-          <button type="button" class="ghost-button budget-save" data-budget-save="${escapeHtml(cat.id)}">Imposta</button>
-        </div>
-        ${isCustom ? `<div class="category-custom-actions">
-          <button type="button" class="ghost-button" data-category-rename="${escapeHtml(cat.id)}">Rinomina</button>
-          <button type="button" class="danger-button" data-category-delete="${escapeHtml(cat.id)}">Elimina categoria</button>
-        </div>` : ""}
-      </div>`;
-    }).join("")}
-    <form id="customCategoryForm" class="custom-category-form">
-      <h3 class="stat-title">${editing ? "Rinomina categoria" : "Aggiungi una categoria tua"}</h3>
+    <section class="cat-summary" aria-label="Riepilogo del mese">
+      <p class="eyebrow">Questo mese · ${escapeHtml(monthName)}</p>
+      <button class="amount cat-summary-total" type="button" data-reveal="cat-month-total"
+        aria-label="Mostra o nascondi il totale del mese">${amountText("cat-month-total", insights.monthTotal)}</button>
+      <p class="muted cat-summary-note">Quote e debiti creati in ${escapeHtml(monthName)}, tutte le categorie. Tocca l'importo per mostrarlo.</p>
+      <div class="cat-summary-grid">
+        <div><small>Più pesante</small><strong>${top ? `${escapeHtml(top.icon)} ${escapeHtml(top.name)}` : "—"}</strong></div>
+        <div><small>Budget impostati</small><strong>${insights.budgetsSet}</strong></div>
+        <div><small>Budget superati</small><strong class="${insights.budgetsOver ? "is-over-text" : ""}">${insights.budgetsOver}</strong></div>
+      </div>
+    </section>
+    <form id="customCategoryForm" class="custom-category-form cat-create">
+      <h3 class="stat-title">${editing ? "Rinomina categoria" : "➕ Aggiungi una categoria tua"}</h3>
       <label>Nome
         <input id="customCategoryName" type="text" maxlength="40" autocomplete="off" autocapitalize="words"
           placeholder="Per esempio: Palestra" value="${editing ? escapeHtml(editing.name) : ""}">
@@ -712,11 +800,46 @@ function renderCategoriesPanel() {
         <button class="primary-button" type="submit">${editing ? "Salva nome" : "Aggiungi categoria"}</button>
         ${editing ? '<button class="ghost-button" type="button" data-category-edit-cancel>Annulla</button>' : ""}
       </div>
-    </form>`;
+    </form>
+    ${insights.cards.map((card) => {
+      const key = `cat-${card.id}`;
+      const budgetOpen = state.budgetEditingId === card.id;
+      return `<article class="category-card${state.categoryFilter === card.id ? " is-active" : ""}">
+        <button type="button" class="cat-card-head" data-category-detail="${escapeHtml(card.id)}"
+          aria-label="Apri il dettaglio della categoria ${escapeHtml(card.name)}">
+          <span class="cat-icon" aria-hidden="true">${escapeHtml(card.icon)}</span>
+          <span class="cat-card-title"><strong>${escapeHtml(card.name)}</strong>
+          <small>${card.openCount} ${card.openCount === 1 ? "movimento aperto" : "movimenti aperti"}${card.paidCount ? ` · ${card.paidCount} saldati` : ""}</small></span>
+          <span class="cat-card-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="cat-stats">
+          <div class="cat-stat">${restText(card, key)}</div>
+          <div class="cat-stat"><small>Questo mese</small>
+            <button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}-month">${amountText(`${key}-month`, card.monthCents)}</button></div>
+          <div class="cat-stat"><small>Budget</small><span class="cat-budget-state">${card.budgetCents
+            ? (card.overBudget ? "Superato" : "Impostato") : "Nessuno"}</span></div>
+        </div>
+        ${budgetBarHtml(card, "budget")}
+        ${card.recent.length ? `<div class="cat-recent">
+          <p class="cat-recent-title">Ultimi movimenti</p>
+          ${card.recent.map((d) => miniMovementHtml(d, "cat-mini")).join("")}
+        </div>` : `<p class="cat-empty">Ancora niente in ${escapeHtml(card.name)}. Tocca <strong>+ Aggiungi</strong> e crea il primo movimento già in questa categoria.</p>`}
+        <div class="cat-actions">
+          <button type="button" class="ghost-button" data-category-view="${escapeHtml(card.id)}">Vedi movimenti</button>
+          <button type="button" class="ghost-button" data-category-add="${escapeHtml(card.id)}">+ Aggiungi</button>
+          <button type="button" class="ghost-button" data-category-budget-toggle="${escapeHtml(card.id)}"
+            aria-expanded="${budgetOpen}">${card.budgetCents ? "Budget" : "Imposta budget"}</button>
+        </div>
+        ${budgetOpen ? budgetEditorHtml(card) : ""}
+        ${card.isCustom ? `<div class="category-custom-actions">
+          <button type="button" class="ghost-button" data-category-rename="${escapeHtml(card.id)}">Rinomina</button>
+          <button type="button" class="danger-button" data-category-delete="${escapeHtml(card.id)}">Elimina categoria</button>
+        </div>` : ""}
+      </article>`;
+    }).join("")}`;
   el.categoriesBody.querySelectorAll("[data-budget-input]").forEach((input) => {
     if (draftBudgets[input.dataset.budgetInput] !== undefined &&
         document.activeElement !== input) {
-      // Ripristina solo se il valore salvato non è cambiato nel frattempo.
       const budget = state.categories.budgets[input.dataset.budgetInput];
       const saved = budget && !budget.deleted ? centsToInput(budget.amountCents) : "";
       if (draftBudgets[input.dataset.budgetInput] !== saved) input.value = draftBudgets[input.dataset.budgetInput];
@@ -749,6 +872,84 @@ function renderCategoriesPanel() {
       state.categories.updatedAt = now;
     });
   });
+}
+
+function renderCategoryDetail() {
+  if (!el.categoryDetailBody || !state.categoryDetailId) return;
+  const month = currentYearMonth();
+  const insights = categoryInsights(state.debts, state.categories, month);
+  const card = insights.cards.find((c) => c.id === state.categoryDetailId);
+  if (!card) { closeDialog(el.categoryDialog); return; }
+  const draft = el.categoryDetailBody.querySelector("[data-budget-input]")?.value;
+  const key = `catdetail-${card.id}`;
+  const maxTrend = Math.max(0, ...card.trend.map((t) => t.cents));
+  const trendLabel = (ym) => {
+    const [y, m] = ym.split("-");
+    return new Intl.DateTimeFormat("it-IT", { month: "short" }).format(new Date(Number(y), Number(m) - 1, 1));
+  };
+  el.categoryDetailBody.innerHTML = `
+    <div class="cat-detail-head">
+      <span class="cat-icon cat-icon-big" aria-hidden="true">${escapeHtml(card.icon)}</span>
+      <div>
+        <h3 class="detail-name">${escapeHtml(card.name)}</h3>
+        <p class="muted">${card.openCount} aperti · ${card.paidCount} saldati</p>
+      </div>
+    </div>
+    <div class="cat-stats">
+      <div class="cat-stat">${restText(card, key)}</div>
+      <div class="cat-stat"><small>Questo mese</small>
+        <button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}-month">${amountText(`${key}-month`, card.monthCents)}</button></div>
+      <div class="cat-stat"><small>Budget</small><span class="cat-budget-state">${card.budgetCents
+        ? (card.overBudget ? "Superato" : "Impostato") : "Nessuno"}</span></div>
+    </div>
+    ${budgetBarHtml(card, "budget-detail")}
+    ${budgetEditorHtml(card)}
+    <div class="cat-actions">
+      <button type="button" class="primary-button" data-category-add="${escapeHtml(card.id)}">+ Aggiungi in ${escapeHtml(card.name)}</button>
+      <button type="button" class="ghost-button" data-category-view="${escapeHtml(card.id)}">Vedi in Movimenti</button>
+    </div>
+    <h3 class="stat-title">Andamento ultimi mesi</h3>
+    <div class="cat-trend">
+      ${card.trend.map((t) => `
+        <div class="cat-trend-col">
+          <button class="amount cat-trend-amount" type="button" data-reveal="${escapeHtml(key)}-trend-${t.month}"
+            aria-label="Mostra o nascondi il totale di ${escapeHtml(trendLabel(t.month))}">${amountText(`${key}-trend-${t.month}`, t.cents)}</button>
+          <span class="cat-trend-track"><span class="cat-trend-fill" style="height:${maxTrend ? Math.max(4, Math.round(t.cents / maxTrend * 100)) : 0}%"></span></span>
+          <small>${escapeHtml(trendLabel(t.month))}</small>
+        </div>`).join("")}
+    </div>
+    <h3 class="stat-title">Per amico in questa categoria (resto aperto)</h3>
+    ${card.friends.length ? card.friends.map((f) => `
+      <div class="cat-friend">
+        <strong>${escapeHtml(f.name)}</strong>
+        <span class="cat-friend-sums">
+          ${f.owe ? `<span><small>Devo dare</small><button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}-friend-${escapeHtml(f.name.toLocaleLowerCase("it-IT"))}-owe">${amountText(`${key}-friend-${f.name.toLocaleLowerCase("it-IT")}-owe`, f.owe)}</button></span>` : ""}
+          ${f.owed ? `<span><small>Devo ricevere</small><button class="amount inline-amount" type="button" data-reveal="${escapeHtml(key)}-friend-${escapeHtml(f.name.toLocaleLowerCase("it-IT"))}-owed">${amountText(`${key}-friend-${f.name.toLocaleLowerCase("it-IT")}-owed`, f.owed)}</button></span>` : ""}
+        </span>
+      </div>`).join("") : '<p class="muted">Nessun movimento aperto in questa categoria.</p>'}
+    <h3 class="stat-title">Movimenti aperti</h3>
+    ${card.open.length ? card.open.map((d) => miniMovementHtml(d, "cat-open")).join("")
+      : `<p class="cat-empty">Niente di aperto in ${escapeHtml(card.name)}. Tocca <strong>+ Aggiungi</strong> per crearne uno già in questa categoria.</p>`}
+    <h3 class="stat-title">Saldati</h3>
+    ${card.paid.length ? card.paid.map((d) => miniMovementHtml(d, "cat-paid")).join("")
+      : '<p class="muted">Nessun movimento saldato in questa categoria.</p>'}
+    ${card.isCustom ? `<div class="category-custom-actions">
+      <button type="button" class="ghost-button" data-category-rename="${escapeHtml(card.id)}">Rinomina</button>
+      <button type="button" class="danger-button" data-category-delete="${escapeHtml(card.id)}">Elimina categoria</button>
+    </div>` : ""}`;
+  if (draft !== undefined) {
+    const input = el.categoryDetailBody.querySelector("[data-budget-input]");
+    if (input && document.activeElement !== input) {
+      const saved = card.budgetCents ? centsToInput(card.budgetCents) : "";
+      if (draft !== saved) input.value = draft;
+    }
+  }
+}
+
+function openCategoryDetail(catId) {
+  state.categoryDetailId = catId;
+  renderCategoryDetail();
+  openSheet(el.categoryDialog);
 }
 
 function mutateCategories(mutator) {
@@ -906,7 +1107,7 @@ function deleteDebt(debt) {
   showUndo(`Eliminato: ${debt.friendName}`, snapshot);
 }
 
-function openDebtDialog(debt = null) {
+function openDebtDialog(debt = null, presetCategoryId = null) {
   state.editingId = debt ? debt.id : null;
   el.debtDialogTitle.textContent = debt ? "Modifica movimento" : "Nuovo movimento";
   el.friendName.value = debt ? debt.friendName : "";
@@ -914,7 +1115,7 @@ function openDebtDialog(debt = null) {
   el.description.value = debt ? debt.description : "";
   document.querySelector(`input[name="direction"][value="${debt ? debt.direction : "owe"}"]`).checked = true;
   document.querySelector(`input[name="priority"][value="${debt ? normalizePriority(debt.priority) : "green"}"]`).checked = true;
-  renderCategoryChips(debt ? categoryOf(debt, state.categories).id : "altro");
+  renderCategoryChips(debt ? categoryOf(debt, state.categories).id : (presetCategoryId || "altro"));
   el.deleteButton.hidden = !debt;
   el.formError.hidden = true;
   document.querySelector("#modeFieldset").hidden = Boolean(debt);
@@ -1143,10 +1344,12 @@ document.addEventListener("click", (event) => {
   const budgetSave = event.target.closest("[data-budget-save]");
   if (budgetSave) {
     const catId = budgetSave.dataset.budgetSave;
-    const input = el.categoriesBody.querySelector(`[data-budget-input="${CSS.escape(catId)}"]`);
+    const scope = budgetSave.closest("[data-budget-scope]") || el.categoriesBody;
+    const input = scope.querySelector(`[data-budget-input="${CSS.escape(catId)}"]`);
     const raw = input.value.trim();
     const now = new Date().toISOString();
     if (!raw) {
+      state.budgetEditingId = null;
       mutateCategories(() => {
         state.categories.budgets[catId] = { amountCents: 0, deleted: true, updatedAt: now };
         state.categories.updatedAt = now;
@@ -1155,15 +1358,46 @@ document.addEventListener("click", (event) => {
     }
     const cents = parseAmountToCents(raw);
     if (cents === null) { input.focus(); input.select(); return; }
+    state.budgetEditingId = null;
     mutateCategories(() => {
       state.categories.budgets[catId] = { amountCents: cents, updatedAt: now };
       state.categories.updatedAt = now;
     });
     return;
   }
+  const categoryDetailButton = event.target.closest("[data-category-detail]");
+  if (categoryDetailButton) { openCategoryDetail(categoryDetailButton.dataset.categoryDetail); return; }
+  const categoryViewButton = event.target.closest("[data-category-view]");
+  if (categoryViewButton) {
+    state.categoryFilter = categoryViewButton.dataset.categoryView;
+    state.filter = "open";
+    if (el.categoryDialog.open) closeDialog(el.categoryDialog);
+    if (el.controlDialog.open) closeDialog(el.controlDialog);
+    render();
+    switchView("home");
+    return;
+  }
+  const categoryAddButton = event.target.closest("[data-category-add]");
+  if (categoryAddButton) {
+    if (el.categoryDialog.open) closeDialog(el.categoryDialog);
+    openDebtDialog(null, categoryAddButton.dataset.categoryAdd);
+    return;
+  }
+  const budgetToggle = event.target.closest("[data-category-budget-toggle]");
+  if (budgetToggle) {
+    const catId = budgetToggle.dataset.categoryBudgetToggle;
+    state.budgetEditingId = state.budgetEditingId === catId ? null : catId;
+    render();
+    if (state.budgetEditingId) {
+      el.categoriesBody.querySelector(`[data-budget-input="${CSS.escape(catId)}"]`)?.focus();
+    }
+    return;
+  }
   const renameCategory = event.target.closest("[data-category-rename]");
   if (renameCategory) {
     state.editingCategoryId = renameCategory.dataset.categoryRename;
+    if (el.categoryDialog.open) closeDialog(el.categoryDialog);
+    switchView("categories");
     render();
     el.categoriesBody.querySelector("#customCategoryName")?.focus();
     return;
@@ -1187,8 +1421,10 @@ document.addEventListener("click", (event) => {
         }
       }
       if (state.categoryFilter === catId) state.categoryFilter = null;
+      if (state.categoryDetailId === catId) state.categoryDetailId = null;
       state.categories = normalizeCategories(state.categories);
     });
+    if (el.categoryDialog.open) closeDialog(el.categoryDialog);
     showUndo(`Categoria eliminata: ${cat ? cat.name : ""} (i debiti passano ad Altro)`, snapshot);
     return;
   }

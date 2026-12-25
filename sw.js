@@ -1,21 +1,21 @@
 "use strict";
 
-/* Versione 16: gli asset principali sono richiamati con ?v=16 da index.html,
+/* Versione 17: gli asset principali sono richiamati con ?v=17 da index.html,
    così un vecchio styles.css/app.js rimasto in cache (service worker o HTTP)
    non può più essere servito al posto di quello nuovo. */
-const CACHE = "debiti-v16";
+const CACHE = "debiti-v17";
 const SHELL = [
   ".",
   "index.html",
-  "styles.css?v=16",
-  "app.js?v=16",
-  "manifest.webmanifest?v=16",
-  "favicon.svg?v=16",
-  "icons/icon-192.png?v=16",
-  "icons/icon-512.png?v=16",
-  "icons/icon-maskable-512.png?v=16",
-  "icons/apple-touch-icon.png?v=16",
-  "icons/favicon-32.png?v=16"
+  "styles.css?v=17",
+  "app.js?v=17",
+  "manifest.webmanifest?v=17",
+  "favicon.svg?v=17",
+  "icons/icon-192.png?v=17",
+  "icons/icon-512.png?v=17",
+  "icons/icon-maskable-512.png?v=17",
+  "icons/apple-touch-icon.png?v=17",
+  "icons/favicon-32.png?v=17"
 ];
 
 self.addEventListener("install", (event) => {
@@ -55,7 +55,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode === "navigate") {
     event.respondWith(
       /* no-cache: index.html viene rivalidato con il server a ogni apertura,
-         così i riferimenti versionati (?v=16) arrivano subito. Offline si
+         così i riferimenti versionati (?v=17) arrivano subito. Offline si
          ricade sulla copia in cache. */
       fetch(event.request, { cache: "no-cache" })
         .then((response) => {

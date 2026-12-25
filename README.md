@@ -83,3 +83,12 @@ Una volta installata, debiti si apre a schermo intero con la sua icona D e funzi
 - In basso c'è una **barra a pillola flottante in vetro scuro** (vetro chiaro col tema chiaro), con le sezioni **Movimenti**, **Statistiche**, **Categorie** e **Impostazioni** e il grande pulsante oro **+** al centro per il nuovo debito. La sezione attiva è evidenziata nella pillola.
 - **Statistiche** e **Categorie e budget** ora sono viste loro, raggiungibili dalla barra; nel pannello Impostazioni restano priorità colori, esporta, sincronizzazione, installazione, tema, importi, benvenuto e promemoria.
 - Schede movimento corrette su iPhone: i pulsanti (Promemoria, Pagato, Dettagli, Modifica, Elimina) stanno dentro la scheda senza tagliarsi e i pallini colore sono di misura giusta.
+
+## Novità v17: Categorie è una vera schermata
+
+- In cima a **Categorie** c'è il **riepilogo del mese**: totale del mese, categoria più pesante, quanti budget hai impostato e quanti sono superati. Gli importi restano nascosti finché non li tocchi.
+- Ogni categoria è una **scheda completa**: icona grande, resto aperto (devo dare e devo ricevere sempre separati), quanto hai accumulato questo mese, barra del budget (rossa se superato) e gli **ultimi movimenti** di quella categoria. Tocca un movimento per aprire il suo dettaglio.
+- Da ogni scheda puoi fare tutto senza uscire: **Vedi movimenti** (filtra la home), **+ Aggiungi** (nuovo debito con la categoria già scelta) e **Budget** (imposta, modifica o togli il budget mensile). Le categorie tue si possono rinominare ed eliminare dalla scheda.
+- Toccando la scheda si apre il **dettaglio categoria**: tutti i movimenti aperti e saldati, il resto per amico dentro la categoria, l'**andamento degli ultimi 6 mesi** con le mini barre e il budget da modificare.
+- **Aggiungi una categoria tua** è ben visibile in alto, sotto il riepilogo del mese: nome e icona, e la categoria compare subito tra le schede.
+- Se una categoria è vuota, la scheda te lo dice e ti invita ad aggiungere il primo movimento già in quella categoria.
