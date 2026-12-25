@@ -57,3 +57,14 @@ Al primo collegamento: se nella repository privata esiste già `debts.json`, deb
 - **Android (Chrome):** apri l'app, tocca **⚙** in basso, apri la riga **Installa debiti sulla Home**, poi **Mostra come** e **Installa debiti** nella scheda che si apre; oppure usa il menu ⋮ → **Installa app** / **Aggiungi a schermata Home**. La scheda di installazione non appare più da sola all'apertura: si apre solo dal pannello Impostazioni.
 
 Una volta installata, debiti si apre a schermo intero con la sua icona D e funziona anche senza connessione.
+
+## Novità v14: nero e oro e funzioni nuove
+
+- Tutta l'app è in **nero e oro**: tema scuro nero profondo con accenti oro, tema chiaro avorio caldo con oro e nero. La schermata di benvenuto ha la grande D oro con alone dorato.
+- **Pagamenti parziali**: apri il dettaglio di un movimento (tocca la scheda o **Dettagli**) e tocca **Aggiungi pagamento**. Esempio: ti devono 100 €, ti danno 40 €, la scheda mostra la barra di avanzamento e il resto di 60 €. Quando il resto arriva a zero, il movimento diventa saldato da solo. Totali e riepilogo per amico contano sempre il **resto**, e il messaggio Promemoria chiede il resto.
+- **Dettaglio e storico**: motivo, data di creazione, totale, pagati, resto ed elenco dei pagamenti con le date (puoi anche eliminare un pagamento sbagliato).
+- **Dividi una spesa**: in **+ Nuovo debito** scegli **Dividi spesa**, scrivi gli amici uno per riga, scegli se ti devono la quota o se devi a ciascuno, e metti l'importo totale. Esempio: cena da 60 € con Marco, Luca e Sara → tre movimenti da 20 €. I centesimi di resto vengono distribuiti in modo che la somma delle quote sia esattamente il totale.
+- **Ricerca**: la lente ⌕ accanto a Movimenti cerca per nome o motivo e si combina con filtri e colore.
+- **Statistiche** nel pannello ⚙: devo dare contro devo ricevere, chi pesa di più, movimenti per colore e saldati nel tempo. Gli importi restano nascosti finché non li tocchi.
+- **Esporta riepilogo** nel pannello ⚙: testo ordinato dei movimenti aperti (saldati facoltativi) da condividere, copiare o scaricare come file.
+- **Annulla**: dopo Pagato o Elimina compare per qualche secondo il pulsante **Annulla** che ripristina tutto.

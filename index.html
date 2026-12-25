@@ -8,10 +8,10 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0a0805">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=13">
-  <link rel="icon" href="favicon.svg?v=13" type="image/svg+xml">
-  <link rel="icon" href="icons/favicon-32.png?v=13" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=13">
+  <link rel="manifest" href="manifest.webmanifest?v=14">
+  <link rel="icon" href="favicon.svg?v=14" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png?v=14" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=14">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="debiti">
@@ -23,12 +23,12 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-inner">
-      <img class="welcome-icon" src="favicon.svg?v=13" alt="" width="168" height="168">
+      <img class="welcome-icon" src="favicon.svg?v=14" alt="" width="168" height="168">
       <h2 id="welcomeTitle" class="welcome-name">debiti</h2>
       <p class="welcome-tagline">Debiti e crediti con gli amici</p>
       <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
@@ -38,7 +38,7 @@
   <div class="page">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="favicon.svg?v=13" alt="" width="36" height="36">
+        <img class="brand-icon" src="favicon.svg?v=14" alt="" width="36" height="36">
         <div>
           <h1>debiti</h1>
           <p class="tagline">Debiti e crediti con gli amici</p>
@@ -72,6 +72,11 @@
       <section aria-labelledby="listTitle">
         <div class="section-head">
           <h2 id="listTitle">Movimenti</h2>
+          <button id="searchToggle" class="icon-button search-toggle" type="button" aria-expanded="false" aria-controls="searchRow" aria-label="Cerca nei movimenti">⌕</button>
+        </div>
+        <div id="searchRow" class="search-row" hidden>
+          <input id="searchInput" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="search" placeholder="Cerca nome o motivo…" aria-label="Cerca per nome o motivo">
+          <button id="searchClear" class="ghost-button" type="button">Chiudi</button>
         </div>
         <button id="priorityFilterIndicator" class="priority-filter-indicator" type="button" data-clear-priority-filter hidden></button>
         <div id="debtList" class="debt-list"></div>
@@ -111,6 +116,30 @@
       </section>
 
       <section class="control-item">
+        <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyStats">
+          <span>Statistiche</span><span class="control-chevron" aria-hidden="true">›</span>
+        </button>
+        <div id="controlBodyStats" class="control-item-body" hidden>
+          <div id="statsBody"></div>
+        </div>
+      </section>
+
+      <section class="control-item">
+        <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyExport">
+          <span>Esporta riepilogo</span><span class="control-chevron" aria-hidden="true">›</span>
+        </button>
+        <div id="controlBodyExport" class="control-item-body" hidden>
+          <p class="muted">Crea un testo ordinato con i movimenti aperti e gli importi. Lo condividi, lo copi o lo scarichi tu.</p>
+          <label class="check-row"><input id="exportIncludePaid" type="checkbox"> Includi anche i saldati</label>
+          <div class="export-actions">
+            <button id="exportShare" class="ghost-button control-action" type="button">Condividi o copia</button>
+            <button id="exportDownload" class="ghost-button control-action" type="button">Scarica file</button>
+          </div>
+          <p id="exportStatus" class="muted" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="control-item">
         <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodySync">
           <span>Sincronizzazione GitHub</span><span class="control-chevron" aria-hidden="true">›</span>
         </button>
@@ -128,7 +157,7 @@
           <p class="muted">Metti l'icona con la D sulla schermata Home dell'iPhone.</p>
           <button id="showInstall" class="ghost-button control-action" type="button">Mostra come</button>
           <section id="installCard" class="install-card" hidden>
-            <img src="favicon.svg?v=13" alt="" width="52" height="52">
+            <img src="favicon.svg?v=14" alt="" width="52" height="52">
             <div class="install-text">
               <h2>Installa debiti</h2>
               <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
@@ -200,7 +229,7 @@
       </section>
     </div>
 
-    <p class="app-version">debiti v13</p>
+    <p class="app-version">debiti v14</p>
   </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
@@ -210,17 +239,37 @@
         <h2 id="debtDialogTitle">Nuovo movimento</h2>
         <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
       </div>
-      <label>Amico
+      <fieldset id="modeFieldset">
+        <legend>Modalità</legend>
+        <div class="segmented">
+          <label><input type="radio" name="mode" value="single" checked><span>Singolo</span></label>
+          <label><input type="radio" name="mode" value="split"><span>Dividi spesa</span></label>
+        </div>
+      </fieldset>
+      <div id="splitWrap" hidden>
+        <label>Amici (uno per riga, o separati da virgola)
+          <textarea id="splitNames" rows="3" autocomplete="off" autocapitalize="words" placeholder="Marco&#10;Luca&#10;Sara"></textarea>
+        </label>
+        <fieldset>
+          <legend>Chi deve la quota?</legend>
+          <div class="segmented">
+            <label><input type="radio" name="splitDirection" value="owed" checked><span>Mi devono la quota</span></label>
+            <label><input type="radio" name="splitDirection" value="owe"><span>Devo a ciascuno</span></label>
+          </div>
+        </fieldset>
+        <p class="muted split-help">Scrivi sotto l'importo totale: creo un movimento per amico con la sua quota uguale.</p>
+      </div>
+      <label id="singleNameWrap">Amico
         <input id="friendName" name="friendName" type="text" autocomplete="name" autocapitalize="words" autocorrect="off" enterkeyhint="next" required maxlength="80" placeholder="Nome">
       </label>
-      <fieldset>
+      <fieldset id="singleDirectionWrap">
         <legend>Tipo</legend>
         <div class="segmented">
           <label><input type="radio" name="direction" value="owe" checked><span>Devo dare</span></label>
           <label><input type="radio" name="direction" value="owed"><span>Devo ricevere</span></label>
         </div>
       </fieldset>
-      <label>Importo (€)
+      <label><span id="amountLabel">Importo (€)</span>
         <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" enterkeyhint="next" required placeholder="0,00">
       </label>
       <fieldset>
@@ -277,6 +326,44 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=13" defer></script>
+
+  <dialog id="detailDialog" class="sheet" aria-labelledby="detailTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="detailTitle">Dettaglio</h2>
+      <button class="icon-button" type="button" data-close aria-label="Chiudi il dettaglio">×</button>
+    </div>
+    <div id="detailBody"></div>
+  </dialog>
+
+  <dialog id="paymentDialog" class="sheet" aria-labelledby="paymentTitle">
+    <div class="sheet-grabber" aria-hidden="true"></div>
+    <form id="paymentForm" method="dialog" novalidate>
+      <div class="sheet-head">
+        <h2 id="paymentTitle">Aggiungi pagamento</h2>
+        <button class="icon-button" type="button" data-close aria-label="Chiudi">×</button>
+      </div>
+      <p id="paymentHint" class="muted"></p>
+      <label>Importo pagato (€)
+        <input id="paymentAmount" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" enterkeyhint="next" placeholder="0,00">
+      </label>
+      <label>Data
+        <input id="paymentDate" type="date">
+      </label>
+      <p id="paymentError" class="error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <span class="spacer"></span>
+        <button class="ghost-button" type="button" data-close>Annulla</button>
+        <button class="primary-button" type="submit">Salva pagamento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="undoToast" class="undo-toast" role="status" hidden>
+    <span id="undoText"></span>
+    <button id="undoButton" type="button">Annulla</button>
+  </div>
+
+  <script src="app.js?v=14" defer></script>
 </body>
 </html>

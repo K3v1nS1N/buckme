@@ -30,6 +30,11 @@ const state = {
   filter: "open",
   priorityFilter: null,
   revealed: new Set(),
+  query: "",
+  detailId: null,
+  undoSnapshot: null,
+  undoTimer: null,
+  prevTotals: null,
   editingId: null,
   syncing: false,
   syncTimer: null,
@@ -66,7 +71,21 @@ const el = {
   controlSyncStatus: document.querySelector("#controlSyncStatus"),
   showAmountsToggle: document.querySelector("#showAmountsToggle"),
   welcomeScreen: document.querySelector("#welcomeScreen"),
-  welcomeToggle: document.querySelector("#welcomeToggle")
+  welcomeToggle: document.querySelector("#welcomeToggle"),
+  searchToggle: document.querySelector("#searchToggle"),
+  searchRow: document.querySelector("#searchRow"),
+  searchInput: document.querySelector("#searchInput"),
+  statsBody: document.querySelector("#statsBody"),
+  detailDialog: document.querySelector("#detailDialog"),
+  detailBody: document.querySelector("#detailBody"),
+  paymentDialog: document.querySelector("#paymentDialog"),
+  paymentForm: document.querySelector("#paymentForm"),
+  paymentAmount: document.querySelector("#paymentAmount"),
+  paymentDate: document.querySelector("#paymentDate"),
+  paymentError: document.querySelector("#paymentError"),
+  paymentHint: document.querySelector("#paymentHint"),
+  undoToast: document.querySelector("#undoToast"),
+  undoText: document.querySelector("#undoText")
 };
 
 function loadDebts() {
@@ -77,6 +96,71 @@ function loadDebts() {
     return [];
   }
 }
+
+/* PURE-LOGIC-START */
+function normalizePayments(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((pay) => pay && typeof pay === "object")
+    .map((pay) => ({
+      id: pay.id ?? crypto.randomUUID(),
+      amountCents: Math.max(0, Math.round(Number(pay.amountCents) || 0)),
+      at: pay.at || new Date().toISOString()
+    }))
+    .filter((pay) => pay.amountCents > 0)
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+function paidCentsOf(debt) {
+  return normalizePayments(debt.payments).reduce((sum, pay) => sum + pay.amountCents, 0);
+}
+function remainingCentsOf(debt) {
+  if (debt.paidAt && paidCentsOf(debt) === 0) return 0;
+  return Math.max(0, debt.amountCents - paidCentsOf(debt));
+}
+function isOpenDebt(debt) {
+  return !debt.paidAt && remainingCentsOf(debt) > 0;
+}
+function splitCents(totalCents, count) {
+  const base = Math.floor(totalCents / count);
+  const rest = totalCents - base * count;
+  return Array.from({ length: count }, (_, i) => base + (i < rest ? 1 : 0));
+}
+function matchesSearch(debt, query) {
+  const q = String(query || "").trim().toLocaleLowerCase("it-IT");
+  if (!q) return true;
+  return debt.friendName.toLocaleLowerCase("it-IT").includes(q) ||
+    String(debt.description || "").toLocaleLowerCase("it-IT").includes(q);
+}
+function computeStats(debts) {
+  const totals = { owe: 0, owed: 0 };
+  const colors = { green: 0, yellow: 0, red: 0 };
+  const byFriend = new Map();
+  const paidByMonth = new Map();
+  let paidCount = 0;
+  for (const d of debts) {
+    if (isOpenDebt(d)) {
+      const rest = remainingCentsOf(d);
+      totals[d.direction] += rest;
+      colors[normalizePriority(d.priority)] += 1;
+      const key = d.friendName.toLocaleLowerCase("it-IT");
+      if (!byFriend.has(key)) byFriend.set(key, { name: d.friendName, owe: 0, owed: 0 });
+      byFriend.get(key)[d.direction] += rest;
+    } else {
+      paidCount += 1;
+      if (d.paidAt) {
+        const month = String(d.paidAt).slice(0, 7);
+        paidByMonth.set(month, (paidByMonth.get(month) || 0) + 1);
+      }
+    }
+  }
+  const friends = [...byFriend.values()]
+    .map((f) => ({ ...f, max: Math.max(f.owe, f.owed) }))
+    .sort((a, b) => b.max - a.max).slice(0, 5);
+  const months = [...paidByMonth.entries()].sort().slice(-6)
+    .map(([month, count]) => ({ month, count }));
+  return { totals, colors, friends, months, paidCount };
+}
+/* PURE-LOGIC-END */
 
 function normalizeDebts(value) {
   const list = Array.isArray(value) ? value : (value && Array.isArray(value.debts) ? value.debts : []);
@@ -91,7 +175,8 @@ function normalizeDebts(value) {
       priority: normalizePriority(d.priority),
       createdAt: d.createdAt || new Date().toISOString(),
       updatedAt: d.updatedAt || d.createdAt || new Date().toISOString(),
-      paidAt: d.paidAt || null
+      paidAt: d.paidAt || null,
+      payments: normalizePayments(d.payments)
     }))
     .filter((d) => d.friendName && d.amountCents > 0);
 }
@@ -116,14 +201,14 @@ function amountText(key, cents) {
 
 function openTotals() {
   return state.debts.reduce((totals, d) => {
-    if (!d.paidAt) totals[d.direction] += d.amountCents;
+    if (isOpenDebt(d)) totals[d.direction] += remainingCentsOf(d);
     return totals;
   }, { owe: 0, owed: 0 });
 }
 
 function openPriorityCounts() {
   const counts = { green: 0, yellow: 0, red: 0 };
-  for (const d of state.debts) if (!d.paidAt) counts[normalizePriority(d.priority)] += 1;
+  for (const d of state.debts) if (isOpenDebt(d)) counts[normalizePriority(d.priority)] += 1;
   return counts;
 }
 
@@ -132,11 +217,12 @@ function filteredDebts() {
   const byPriority = (list) => state.priorityFilter
     ? list.filter((d) => normalizePriority(d.priority) === state.priorityFilter)
     : list;
+  const searched = (list) => list.filter((d) => matchesSearch(d, state.query));
   if (state.filter === "paid") {
-    return byPriority(state.debts.filter((d) => d.paidAt)).sort(byNewest);
+    return searched(byPriority(state.debts.filter((d) => !isOpenDebt(d)))).sort(byNewest);
   }
   // Tra gli aperti: prima i rossi, poi i gialli, poi i verdi; a parità, i più recenti.
-  const open = state.debts.filter((d) => !d.paidAt).sort((a, b) =>
+  const open = searched(state.debts.filter((d) => isOpenDebt(d))).sort((a, b) =>
     (PRIORITIES[normalizePriority(a.priority)].rank - PRIORITIES[normalizePriority(b.priority)].rank) || byNewest(a, b));
   if (state.filter === "open") return byPriority(open);
   return byPriority(open.filter((d) => d.direction === state.filter));
@@ -144,7 +230,7 @@ function filteredDebts() {
 
 function reminderMessage(debt) {
   const priority = normalizePriority(debt.priority);
-  const amount = formatEuro(debt.amountCents);
+  const amount = formatEuro(remainingCentsOf(debt));
   const reason = debt.description ? ` per ${debt.description}` : "";
   if (debt.direction === "owed") {
     // L'amico deve dare i soldi a Kevin: messaggio da mandare all'amico.
@@ -156,6 +242,26 @@ function reminderMessage(debt) {
   if (priority === "red") return `Ciao ${debt.friendName}, devo saldarti subito i ${amount}${reason}. Dimmi come preferisci riceverli e te li do appena possibile. Grazie per la pazienza!`;
   if (priority === "yellow") return `Ciao ${debt.friendName}, ti devo ${amount}${reason}. Voglio saldarlo presto: dimmi come preferisci riceverli. Grazie!`;
   return `Ciao ${debt.friendName}, ti devo ${amount}${reason}. Non è urgente, ma non me lo dimentico: te lo saldo appena posso. Grazie!`;
+}
+
+function buildExportText(includePaid) {
+  const lines = ["debiti — riepilogo", ""];
+  const open = state.debts.filter(isOpenDebt);
+  const section = (title, list) => {
+    lines.push(title);
+    if (!list.length) lines.push("  (nessuno)");
+    for (const d of list) {
+      const reason = d.description ? ` — ${d.description}` : "";
+      const partial = paidCentsOf(d) > 0 && isOpenDebt(d)
+        ? ` (pagati ${formatEuro(paidCentsOf(d))} di ${formatEuro(d.amountCents)})` : "";
+      lines.push(`  • ${d.friendName}: ${formatEuro(isOpenDebt(d) ? remainingCentsOf(d) : d.amountCents)}${reason}${partial}`);
+    }
+    lines.push("");
+  };
+  section("DEVO DARE", open.filter((d) => d.direction === "owe"));
+  section("DEVO RICEVERE", open.filter((d) => d.direction === "owed"));
+  if (includePaid) section("SALDATI", state.debts.filter((d) => !isOpenDebt(d)));
+  return lines.join("\n").trimEnd() + "\n";
 }
 
 async function copyText(text) {
@@ -214,10 +320,74 @@ function formatDate(iso) {
   return new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
+function animateTotal(selector, key, cents) {
+  const node = document.querySelector(selector);
+  const visible = state.showAmounts || state.revealed.has(key);
+  if (!visible) { node.textContent = "•••• €"; return; }
+  const from = state.prevTotals && state.prevTotals[key] !== undefined ? state.prevTotals[key] : cents;
+  if (from === cents || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    node.textContent = formatEuro(cents);
+    return;
+  }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 450);
+    node.textContent = formatEuro(Math.round(from + (cents - from) * (1 - Math.pow(1 - t, 3))));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function renderStats() {
+  const stats = computeStats(state.debts);
+  const bar = (label, cents, max, cls, key) => `
+    <div class="stat-row">
+      <span class="stat-label">${escapeHtml(label)}</span>
+      <span class="stat-track"><span class="stat-fill ${cls}" style="width:${max ? Math.max(4, Math.round(cents / max * 100)) : 0}%"></span></span>
+      <button class="amount stat-amount" type="button" data-reveal="${escapeHtml(key)}">${amountText(key, cents)}</button>
+    </div>`;
+  const maxTotal = Math.max(stats.totals.owe, stats.totals.owed);
+  const maxFriend = Math.max(0, ...stats.friends.map((f) => f.max));
+  const maxColor = Math.max(0, stats.colors.green, stats.colors.yellow, stats.colors.red);
+  const maxMonth = Math.max(0, ...stats.months.map((m) => m.count));
+  const monthLabel = (month) => {
+    const [y, m] = month.split("-");
+    return new Intl.DateTimeFormat("it-IT", { month: "short", year: "2-digit" })
+      .format(new Date(Number(y), Number(m) - 1, 1));
+  };
+  el.statsBody.innerHTML = `
+    <h3 class="stat-title">Totali aperti (resto da saldare)</h3>
+    ${bar("Devo dare", stats.totals.owe, maxTotal, "fill-owe", "stats-owe")}
+    ${bar("Devo ricevere", stats.totals.owed, maxTotal, "fill-owed", "stats-owed")}
+    <h3 class="stat-title">Chi pesa di più</h3>
+    ${stats.friends.length ? stats.friends.map((f) => {
+      const dir = f.owed >= f.owe ? "owed" : "owe";
+      return bar(`${f.name} · ${dir === "owed" ? "devo ricevere" : "devo dare"}`,
+        f.max, maxFriend, dir === "owed" ? "fill-owed" : "fill-owe",
+        `stats-friend-${f.name.toLocaleLowerCase("it-IT")}`);
+    }).join("") : '<p class="muted">Nessun movimento aperto.</p>'}
+    <h3 class="stat-title">Movimenti aperti per colore</h3>
+    ${["green", "yellow", "red"].map((key) => `
+      <div class="stat-row">
+        <span class="stat-label"><span class="priority-dot stat-dot priority-${key}"></span>${PRIORITIES[key].label}</span>
+        <span class="stat-track"><span class="stat-fill fill-${key}" style="width:${maxColor ? Math.max(4, Math.round(stats.colors[key] / maxColor * 100)) : 0}%"></span></span>
+        <span class="stat-count">${stats.colors[key]}</span>
+      </div>`).join("")}
+    <h3 class="stat-title">Saldati nel tempo (${stats.paidCount} in totale)</h3>
+    ${stats.months.length ? stats.months.map((m) => `
+      <div class="stat-row">
+        <span class="stat-label">${escapeHtml(monthLabel(m.month))}</span>
+        <span class="stat-track"><span class="stat-fill fill-gold" style="width:${maxMonth ? Math.max(4, Math.round(m.count / maxMonth * 100)) : 0}%"></span></span>
+        <span class="stat-count">${m.count}</span>
+      </div>`).join("") : '<p class="muted">Nessun movimento saldato finora.</p>'}`;
+}
+
 function render() {
   const totals = openTotals();
-  document.querySelector('[data-reveal="total-owe"]').textContent = amountText("total-owe", totals.owe);
-  document.querySelector('[data-reveal="total-owed"]').textContent = amountText("total-owed", totals.owed);
+  animateTotal('[data-reveal="total-owe"]', "total-owe", totals.owe);
+  animateTotal('[data-reveal="total-owed"]', "total-owed", totals.owed);
+  state.prevTotals = { "total-owe": totals.owe, "total-owed": totals.owed };
+  renderStats();
 
   document.querySelectorAll("[data-filter]").forEach((button) => {
     const active = button.dataset.filter === state.filter;
@@ -249,7 +419,9 @@ function render() {
 
   const debts = filteredDebts();
   el.emptyState.hidden = debts.length > 0;
-  el.emptyState.textContent = state.priorityFilter
+  el.emptyState.textContent = state.query.trim()
+    ? `Nessun movimento trovato per \u201C${state.query.trim()}\u201D.`
+    : state.priorityFilter
     ? `Nessun movimento ${PRIORITIES[state.priorityFilter].label.toLowerCase()} qui. Tocca la × sul filtro qui sopra per vedere tutti.`
     : "Nessun movimento qui. Tocca \u201C+ Nuovo debito\u201D in basso per aggiungerne uno.";
   el.debtList.innerHTML = debts.map((d) => {
@@ -259,8 +431,22 @@ function render() {
     const priorityInfo = PRIORITIES[priority];
     const meta = [d.description, formatDate(d.createdAt), d.paidAt ? `Saldato il ${formatDate(d.paidAt)}` : ""]
       .filter(Boolean).join(" · ");
+    const paidCents = paidCentsOf(d);
+    const remaining = remainingCentsOf(d);
+    const shown = state.showAmounts || state.revealed.has(key);
+    const progress = paidCents > 0 && d.amountCents > 0
+      ? `<div class="progress-wrap">
+           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+             aria-valuenow="${Math.round(Math.min(1, paidCents / d.amountCents) * 100)}"
+             aria-label="Avanzamento pagamenti per ${escapeHtml(d.friendName)}">
+             <span class="progress-fill" style="width:${Math.round(Math.min(1, paidCents / d.amountCents) * 100)}%"></span>
+           </div>
+           <p class="progress-text">${shown
+             ? `Pagati ${formatEuro(paidCents)} di ${formatEuro(d.amountCents)} · resto ${formatEuro(remaining)}`
+             : "Pagamento parziale in corso"}</p>
+         </div>` : "";
     return `
-      <article class="debt-card priority-card-${priority} ${d.paidAt ? "is-paid" : ""}">
+      <article class="debt-card priority-card-${priority} ${isOpenDebt(d) ? "" : "is-paid"}" data-card-id="${escapeHtml(d.id)}">
         <div class="debt-main">
           <div>
             <div class="debt-tags">
@@ -271,8 +457,9 @@ function render() {
             ${meta ? `<p class="debt-meta">${escapeHtml(meta)}</p>` : ""}
           </div>
           <button class="amount debt-amount" type="button" data-reveal="${escapeHtml(key)}"
-            aria-label="Mostra o nascondi l'importo per ${escapeHtml(d.friendName)}">${amountText(key, d.amountCents)}</button>
+            aria-label="Mostra o nascondi l'importo per ${escapeHtml(d.friendName)}">${amountText(key, isOpenDebt(d) ? remaining : d.amountCents)}</button>
         </div>
+        ${progress}
         <div class="quick-color" role="group" aria-label="Cambia colore per ${escapeHtml(d.friendName)}">
           <span class="quick-color-label">Colore:</span>
           ${["green", "yellow", "red"].map((key) => `
@@ -283,10 +470,11 @@ function render() {
           <span class="quick-color-now">${priorityInfo.label} · ${priorityInfo.detail}</span>
         </div>
         <div class="debt-actions">
-          ${d.paidAt ? "" : `<button class="ghost-button reminder-button" type="button" data-action="reminder" data-id="${escapeHtml(d.id)}" aria-label="Prepara il promemoria ${priorityInfo.label.toLowerCase()} per ${escapeHtml(d.friendName)}">Promemoria</button>`}
+          ${isOpenDebt(d) ? `<button class="ghost-button reminder-button" type="button" data-action="reminder" data-id="${escapeHtml(d.id)}" aria-label="Prepara il promemoria ${priorityInfo.label.toLowerCase()} per ${escapeHtml(d.friendName)}">Promemoria</button>` : ""}
           <button class="ghost-button" type="button" data-action="toggle-paid" data-id="${escapeHtml(d.id)}">
-            ${d.paidAt ? "Riapri" : "Pagato"}
+            ${isOpenDebt(d) ? "Pagato" : "Riapri"}
           </button>
+          <button class="ghost-button" type="button" data-action="detail" data-id="${escapeHtml(d.id)}">Dettagli</button>
           <button class="ghost-button" type="button" data-action="edit" data-id="${escapeHtml(d.id)}">Modifica</button>
           <button class="danger-button" type="button" data-action="delete" data-id="${escapeHtml(d.id)}">Elimina</button>
         </div>
@@ -295,10 +483,10 @@ function render() {
 
   const byFriend = new Map();
   for (const d of state.debts) {
-    if (d.paidAt) continue;
+    if (!isOpenDebt(d)) continue;
     const key = d.friendName.toLocaleLowerCase("it-IT");
     if (!byFriend.has(key)) byFriend.set(key, { name: d.friendName, owe: 0, owed: 0 });
-    byFriend.get(key)[d.direction] += d.amountCents;
+    byFriend.get(key)[d.direction] += remainingCentsOf(d);
   }
   const friends = [...byFriend.values()].sort((a, b) => a.name.localeCompare(b.name, "it-IT"));
   el.friendsEmpty.hidden = friends.length > 0;
@@ -345,6 +533,116 @@ function centsToInput(cents) {
   return (cents / 100).toFixed(2).replace(".", ",");
 }
 
+function showUndo(text, snapshot) {
+  state.undoSnapshot = snapshot;
+  el.undoText.textContent = text;
+  el.undoToast.hidden = false;
+  clearTimeout(state.undoTimer);
+  state.undoTimer = setTimeout(() => {
+    el.undoToast.hidden = true;
+    state.undoSnapshot = null;
+  }, 6000);
+}
+document.querySelector("#undoButton").addEventListener("click", () => {
+  if (!state.undoSnapshot) return;
+  const snapshot = state.undoSnapshot;
+  state.undoSnapshot = null;
+  el.undoToast.hidden = true;
+  mutate(() => { state.debts = snapshot; });
+  if (state.detailId) renderDetail();
+});
+
+function snapshotDebts() {
+  return JSON.parse(JSON.stringify(state.debts));
+}
+
+function renderDetail() {
+  const d = state.debts.find((x) => String(x.id) === String(state.detailId));
+  if (!d) { closeDialog(el.detailDialog); return; }
+  const priority = normalizePriority(d.priority);
+  const paidCents = paidCentsOf(d);
+  const remaining = remainingCentsOf(d);
+  const key = `detail-${d.id}`;
+  const payments = normalizePayments(d.payments);
+  el.detailBody.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <p class="direction ${d.direction}">${d.direction === "owe" ? "Devo dare" : "Devo ricevere"}</p>
+        <h3 class="detail-name">${escapeHtml(d.friendName)}</h3>
+        <p class="priority-badge priority-${priority}"><span class="priority-dot" aria-hidden="true"></span>${PRIORITIES[priority].label} · ${PRIORITIES[priority].detail}</p>
+      </div>
+      <button class="amount debt-amount" type="button" data-reveal="${escapeHtml(key)}"
+        aria-label="Mostra o nascondi l'importo">${amountText(key, isOpenDebt(d) ? remaining : d.amountCents)}</button>
+    </div>
+    <dl class="detail-facts">
+      <div><dt>Motivo</dt><dd>${escapeHtml(d.description || "—")}</dd></div>
+      <div><dt>Creato il</dt><dd>${escapeHtml(formatDate(d.createdAt))}</dd></div>
+      <div><dt>Totale</dt><dd>${amountText(key, d.amountCents)}</dd></div>
+      <div><dt>Pagati</dt><dd>${amountText(key, paidCents)}</dd></div>
+      <div><dt>Resto da saldare</dt><dd>${amountText(key, remaining)}</dd></div>
+      ${d.paidAt ? `<div><dt>Saldato il</dt><dd>${escapeHtml(formatDate(d.paidAt))}</dd></div>` : ""}
+    </dl>
+    ${paidCents > 0 ? `<div class="progress-track" aria-hidden="true"><span class="progress-fill" style="width:${Math.round(Math.min(1, paidCents / d.amountCents) * 100)}%"></span></div>` : ""}
+    <h3 class="stat-title">Pagamenti</h3>
+    ${payments.length ? `<ul class="payment-list">${payments.map((pay) => `
+      <li>
+        <span>${escapeHtml(formatDate(pay.at))}</span>
+        <span class="payment-amount">${amountText(key, pay.amountCents)}</span>
+        <button class="danger-button payment-delete" type="button" data-delete-payment="${escapeHtml(pay.id)}" aria-label="Elimina questo pagamento">Elimina</button>
+      </li>`).join("")}</ul>`
+      : '<p class="muted">Nessun pagamento parziale finora.</p>'}
+    <div class="detail-actions">
+      ${isOpenDebt(d) ? `<button class="primary-button" type="button" data-detail-action="add-payment">Aggiungi pagamento</button>
+      <button class="ghost-button" type="button" data-detail-action="reminder">Promemoria</button>` : ""}
+      <button class="ghost-button" type="button" data-detail-action="toggle-paid">${isOpenDebt(d) ? "Segna pagato" : "Riapri"}</button>
+      <button class="ghost-button" type="button" data-detail-action="edit">Modifica</button>
+      <button class="danger-button" type="button" data-detail-action="delete">Elimina</button>
+    </div>`;
+}
+
+function openDetail(debt) {
+  state.detailId = debt.id;
+  renderDetail();
+  openSheet(el.detailDialog);
+}
+
+function openPaymentDialog(debt) {
+  state.detailId = debt.id;
+  el.paymentAmount.value = "";
+  el.paymentDate.value = new Date().toISOString().slice(0, 10);
+  el.paymentError.hidden = true;
+  el.paymentHint.textContent = debt.direction === "owed"
+    ? `${debt.friendName} ti ha dato una parte? Scrivi quanto: il resto si aggiorna da solo.`
+    : `Hai dato una parte a ${debt.friendName}? Scrivi quanto: il resto si aggiorna da solo.`;
+  openSheet(el.paymentDialog);
+}
+
+function togglePaid(debt) {
+  const snapshot = snapshotDebts();
+  const wasOpen = isOpenDebt(debt);
+  mutate(() => {
+    if (wasOpen) {
+      debt.paidAt = new Date().toISOString();
+    } else {
+      debt.paidAt = null;
+      // Riaprire un debito saldato con pagamenti parziali: tolgo l'ultimo
+      // pagamento, altrimenti il resto resterebbe zero. Annulla ripristina.
+      if (remainingCentsOf(debt) === 0 && normalizePayments(debt.payments).length) {
+        debt.payments = normalizePayments(debt.payments).slice(0, -1);
+      }
+    }
+    debt.updatedAt = new Date().toISOString();
+  });
+  showUndo(wasOpen ? `Saldato: ${debt.friendName}` : `Riaperrto: ${debt.friendName}`, snapshot);
+  if (state.detailId && el.detailDialog.open) renderDetail();
+}
+
+function deleteDebt(debt) {
+  const snapshot = snapshotDebts();
+  mutate(() => { state.debts = state.debts.filter((d) => d.id !== debt.id); });
+  showUndo(`Eliminato: ${debt.friendName}`, snapshot);
+}
+
 function openDebtDialog(debt = null) {
   state.editingId = debt ? debt.id : null;
   el.debtDialogTitle.textContent = debt ? "Modifica movimento" : "Nuovo movimento";
@@ -355,6 +653,9 @@ function openDebtDialog(debt = null) {
   document.querySelector(`input[name="priority"][value="${debt ? normalizePriority(debt.priority) : "green"}"]`).checked = true;
   el.deleteButton.hidden = !debt;
   el.formError.hidden = true;
+  document.querySelector("#modeFieldset").hidden = Boolean(debt);
+  document.querySelector('input[name="mode"][value="single"]').checked = true;
+  syncMode();
   openSheet(el.debtDialog);
 }
 
@@ -387,6 +688,20 @@ document.addEventListener("focusin", (event) => {
   setTimeout(() => {
     event.target.scrollIntoView({ block: "center", behavior: "smooth" });
   }, 320);
+});
+
+function syncMode() {
+  const split = document.querySelector('input[name="mode"]:checked')?.value === "split" &&
+    !document.querySelector("#modeFieldset").hidden;
+  document.querySelector("#splitWrap").hidden = !split;
+  document.querySelector("#singleNameWrap").hidden = split;
+  document.querySelector("#singleDirectionWrap").hidden = split;
+  document.querySelector("#amountLabel").textContent = split ? "Importo totale (€)" : "Importo (€)";
+  el.debtDialogTitle.textContent = state.editingId !== null
+    ? "Modifica movimento" : (split ? "Dividi una spesa" : "Nuovo movimento");
+}
+document.querySelectorAll('input[name="mode"]').forEach((radio) => {
+  radio.addEventListener("change", syncMode);
 });
 
 function mutate(mutator) {
@@ -576,19 +891,132 @@ document.addEventListener("click", (event) => {
       return;
     }
     if (actionButton.dataset.action === "edit") openDebtDialog(debt);
-    if (actionButton.dataset.action === "reminder" && !debt.paidAt) shareReminder(debt, actionButton);
-    if (actionButton.dataset.action === "toggle-paid") {
-      mutate(() => {
-        debt.paidAt = debt.paidAt ? null : new Date().toISOString();
-        debt.updatedAt = new Date().toISOString();
-      });
+    if (actionButton.dataset.action === "detail") openDetail(debt);
+    if (actionButton.dataset.action === "reminder" && isOpenDebt(debt)) shareReminder(debt, actionButton);
+    if (actionButton.dataset.action === "toggle-paid") togglePaid(debt);
+    if (actionButton.dataset.action === "delete") deleteDebt(debt);
+    return;
+  }
+  const card = event.target.closest("[data-card-id]");
+  if (card && !event.target.closest("button")) {
+    const debt = state.debts.find((d) => String(d.id) === card.dataset.cardId);
+    if (debt) openDetail(debt);
+  }
+});
+
+/* Dettaglio: azioni e pagamenti */
+el.detailBody.addEventListener("click", (event) => {
+  const debt = state.debts.find((d) => String(d.id) === String(state.detailId));
+  if (!debt) return;
+  const deletePayment = event.target.closest("[data-delete-payment]");
+  if (deletePayment) {
+    const snapshot = snapshotDebts();
+    mutate(() => {
+      debt.payments = normalizePayments(debt.payments)
+        .filter((pay) => String(pay.id) !== deletePayment.dataset.deletePayment);
+      if (remainingCentsOf(debt) > 0) debt.paidAt = null;
+      debt.updatedAt = new Date().toISOString();
+    });
+    showUndo("Pagamento eliminato", snapshot);
+    renderDetail();
+    return;
+  }
+  const button = event.target.closest("[data-detail-action]");
+  if (!button) return;
+  const action = button.dataset.detailAction;
+  if (action === "add-payment") openPaymentDialog(debt);
+  if (action === "reminder") shareReminder(debt, button);
+  if (action === "toggle-paid") togglePaid(debt);
+  if (action === "edit") { closeDialog(el.detailDialog); openDebtDialog(debt); }
+  if (action === "delete") { closeDialog(el.detailDialog); deleteDebt(debt); }
+});
+
+el.paymentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const debt = state.debts.find((d) => String(d.id) === String(state.detailId));
+  if (!debt) return;
+  const amountCents = parseAmountToCents(el.paymentAmount.value);
+  const remaining = remainingCentsOf(debt);
+  if (amountCents === null) {
+    el.paymentError.textContent = "Inserisci un importo valido, per esempio 20,00.";
+    el.paymentError.hidden = false;
+    return;
+  }
+  if (amountCents > remaining) {
+    el.paymentError.textContent = `È più del resto da saldare (${formatEuro(remaining)}). Controlla l'importo.`;
+    el.paymentError.hidden = false;
+    return;
+  }
+  const dateValue = el.paymentDate.value;
+  const at = dateValue ? new Date(`${dateValue}T12:00:00`).toISOString() : new Date().toISOString();
+  const snapshot = snapshotDebts();
+  let settled = false;
+  mutate(() => {
+    debt.payments = [...normalizePayments(debt.payments),
+      { id: crypto.randomUUID(), amountCents, at }];
+    if (remainingCentsOf(debt) === 0) {
+      debt.paidAt = at;
+      settled = true;
     }
-    if (actionButton.dataset.action === "delete") {
-      if (confirm(`Eliminare il movimento con ${debt.friendName}?`)) {
-        mutate(() => { state.debts = state.debts.filter((d) => d.id !== debt.id); });
-      }
+    debt.updatedAt = new Date().toISOString();
+  });
+  closeDialog(el.paymentDialog);
+  showUndo(settled ? `Saldato del tutto: ${debt.friendName}` : `Pagamento registrato: ${debt.friendName}`, snapshot);
+  if (el.detailDialog.open) renderDetail();
+});
+
+/* Ricerca discreta in home */
+el.searchToggle.addEventListener("click", () => {
+  const willOpen = el.searchRow.hidden;
+  el.searchRow.hidden = !willOpen;
+  el.searchToggle.setAttribute("aria-expanded", String(willOpen));
+  if (willOpen) el.searchInput.focus();
+  else { state.query = ""; el.searchInput.value = ""; render(); }
+});
+el.searchInput.addEventListener("input", () => {
+  state.query = el.searchInput.value;
+  render();
+});
+document.querySelector("#searchClear").addEventListener("click", () => {
+  state.query = "";
+  el.searchInput.value = "";
+  el.searchRow.hidden = true;
+  el.searchToggle.setAttribute("aria-expanded", "false");
+  render();
+});
+
+/* Esporta riepilogo */
+document.querySelector("#exportShare").addEventListener("click", async (event) => {
+  const text = buildExportText(document.querySelector("#exportIncludePaid").checked);
+  const status = document.querySelector("#exportStatus");
+  if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) {
+    try {
+      await navigator.share({ title: "debiti — riepilogo", text });
+      status.textContent = "Riepilogo condiviso.";
+      return;
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
     }
   }
+  try {
+    await copyText(text);
+    status.textContent = "Riepilogo copiato: incollalo dove vuoi.";
+  } catch {
+    status.textContent = "Copia non riuscita: usa Scarica file.";
+  }
+});
+document.querySelector("#exportDownload").addEventListener("click", () => {
+  const text = buildExportText(document.querySelector("#exportIncludePaid").checked);
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "debiti-riepilogo.txt";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  document.querySelector("#exportStatus").textContent = "File scaricato: debiti-riepilogo.txt";
 });
 
 document.querySelector("#addButtonThumb").addEventListener("click", () => openDebtDialog());
@@ -617,25 +1045,59 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 
 el.debtForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const friendName = el.friendName.value.trim();
   const amountCents = parseAmountToCents(el.amount.value);
-  const direction = document.querySelector('input[name="direction"]:checked').value;
   const priority = normalizePriority(document.querySelector('input[name="priority"]:checked')?.value);
   const description = el.description.value.trim();
+  const split = state.editingId === null &&
+    document.querySelector('input[name="mode"]:checked')?.value === "split";
+  const now = new Date().toISOString();
+  if (split) {
+    const names = document.querySelector("#splitNames").value
+      .split(/[\n,;]+/).map((n) => n.trim()).filter(Boolean);
+    const direction = document.querySelector('input[name="splitDirection"]:checked').value;
+    if (names.length < 2 || amountCents === null) {
+      el.formError.textContent = "Scrivi almeno due amici (uno per riga) e l'importo totale valido, per esempio 60,00.";
+      el.formError.hidden = false;
+      return;
+    }
+    const shares = splitCents(amountCents, names.length);
+    mutate(() => {
+      const created = names.map((friendName, i) => ({
+        id: crypto.randomUUID(), friendName, direction, amountCents: shares[i],
+        description, priority, createdAt: now, updatedAt: now, paidAt: null, payments: []
+      }));
+      state.debts = [...created, ...state.debts];
+    });
+    closeDialog(el.debtDialog);
+    return;
+  }
+  const friendName = el.friendName.value.trim();
+  const direction = document.querySelector('input[name="direction"]:checked').value;
   if (!friendName || amountCents === null) {
     el.formError.textContent = "Inserisci il nome dell'amico e un importo valido, per esempio 12,50.";
     el.formError.hidden = false;
     return;
   }
-  const now = new Date().toISOString();
+  if (state.editingId !== null) {
+    const existing = state.debts.find((d) => d.id === state.editingId);
+    if (existing && amountCents < paidCentsOf(existing)) {
+      el.formError.textContent = `L'importo non può essere meno dei pagamenti già registrati (${formatEuro(paidCentsOf(existing))}).`;
+      el.formError.hidden = false;
+      return;
+    }
+  }
   mutate(() => {
     if (state.editingId !== null) {
       const debt = state.debts.find((d) => d.id === state.editingId);
-      if (debt) Object.assign(debt, { friendName, direction, amountCents, description, priority, updatedAt: now });
+      if (debt) {
+        Object.assign(debt, { friendName, direction, amountCents, description, priority, updatedAt: now });
+        if (remainingCentsOf(debt) === 0 && paidCentsOf(debt) > 0 && !debt.paidAt) debt.paidAt = now;
+        if (remainingCentsOf(debt) > 0) debt.paidAt = null;
+      }
     } else {
       state.debts.unshift({
         id: crypto.randomUUID(), friendName, direction, amountCents, description, priority,
-        createdAt: now, updatedAt: now, paidAt: null
+        createdAt: now, updatedAt: now, paidAt: null, payments: []
       });
     }
   });
@@ -644,9 +1106,9 @@ el.debtForm.addEventListener("submit", (event) => {
 
 el.deleteButton.addEventListener("click", () => {
   const debt = state.debts.find((d) => d.id === state.editingId);
-  if (debt && confirm(`Eliminare il movimento con ${debt.friendName}?`)) {
-    mutate(() => { state.debts = state.debts.filter((d) => d.id !== debt.id); });
+  if (debt) {
     closeDialog(el.debtDialog);
+    deleteDebt(debt);
   }
 });
 
@@ -701,7 +1163,7 @@ function applyTheme(theme) {
   const dark = theme === "dark" ||
     (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.content = dark ? "#0d0c0b" : "#fffdfb";
+    meta.content = dark ? "#050403" : "#f7f1e3";
   });
 }
 
