@@ -1,9 +1,9 @@
 "use strict";
 
-/* Versione 14: gli asset principali sono richiamati con ?v=14 da index.html,
+/* Versione 15: gli asset principali sono richiamati con ?v=14 da index.html,
    così un vecchio styles.css/app.js rimasto in cache (service worker o HTTP)
    non può più essere servito al posto di quello nuovo. */
-const CACHE = "debiti-v14";
+const CACHE = "debiti-v15";
 const SHELL = [
   ".",
   "index.html",

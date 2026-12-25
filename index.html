@@ -8,10 +8,10 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0a0805">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=14">
-  <link rel="icon" href="favicon.svg?v=14" type="image/svg+xml">
-  <link rel="icon" href="icons/favicon-32.png?v=14" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=14">
+  <link rel="manifest" href="manifest.webmanifest?v=15">
+  <link rel="icon" href="favicon.svg?v=15" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png?v=15" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=15">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="debiti">
@@ -23,12 +23,12 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
   <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-inner">
-      <img class="welcome-icon" src="favicon.svg?v=14" alt="" width="168" height="168">
+      <img class="welcome-icon" src="favicon.svg?v=15" alt="" width="168" height="168">
       <h2 id="welcomeTitle" class="welcome-name">debiti</h2>
       <p class="welcome-tagline">Debiti e crediti con gli amici</p>
       <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
@@ -38,7 +38,7 @@
   <div class="page">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="favicon.svg?v=14" alt="" width="36" height="36">
+        <img class="brand-icon" src="favicon.svg?v=15" alt="" width="36" height="36">
         <div>
           <h1>debiti</h1>
           <p class="tagline">Debiti e crediti con gli amici</p>
@@ -75,10 +75,11 @@
           <button id="searchToggle" class="icon-button search-toggle" type="button" aria-expanded="false" aria-controls="searchRow" aria-label="Cerca nei movimenti">⌕</button>
         </div>
         <div id="searchRow" class="search-row" hidden>
-          <input id="searchInput" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="search" placeholder="Cerca nome o motivo…" aria-label="Cerca per nome o motivo">
+          <input id="searchInput" type="search" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="search" placeholder="Cerca nome, motivo o categoria…" aria-label="Cerca per nome, motivo o categoria">
           <button id="searchClear" class="ghost-button" type="button">Chiudi</button>
         </div>
         <button id="priorityFilterIndicator" class="priority-filter-indicator" type="button" data-clear-priority-filter hidden></button>
+        <button id="categoryFilterIndicator" class="priority-filter-indicator category-filter-indicator" type="button" data-clear-category-filter hidden></button>
         <div id="debtList" class="debt-list"></div>
         <p id="emptyState" class="empty" hidden>Nessun movimento qui. Tocca “+ Nuovo debito” in basso per aggiungerne uno.</p>
       </section>
@@ -112,6 +113,15 @@
         <div id="controlBodyPriority" class="control-item-body" hidden>
           <p class="muted">Tocca un colore per vedere solo i movimenti di quel colore. Toccalo di nuovo per vedere tutto.</p>
           <div id="priorityLegend" class="priority-pills control-priority-pills" role="group" aria-label="Filtro per colore"></div>
+        </div>
+      </section>
+
+      <section class="control-item">
+        <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyCategories">
+          <span>Categorie e budget</span><span class="control-chevron" aria-hidden="true">›</span>
+        </button>
+        <div id="controlBodyCategories" class="control-item-body" hidden>
+          <div id="categoriesBody"></div>
         </div>
       </section>
 
@@ -157,7 +167,7 @@
           <p class="muted">Metti l'icona con la D sulla schermata Home dell'iPhone.</p>
           <button id="showInstall" class="ghost-button control-action" type="button">Mostra come</button>
           <section id="installCard" class="install-card" hidden>
-            <img src="favicon.svg?v=14" alt="" width="52" height="52">
+            <img src="favicon.svg?v=15" alt="" width="52" height="52">
             <div class="install-text">
               <h2>Installa debiti</h2>
               <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
@@ -229,7 +239,7 @@
       </section>
     </div>
 
-    <p class="app-version">debiti v14</p>
+    <p class="app-version">debiti v15</p>
   </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
@@ -280,6 +290,10 @@
           <label><input type="radio" name="priority" value="red"><span class="priority-choice priority-red"><i class="priority-dot" aria-hidden="true"></i><strong>Rosso</strong><small>da saldare subito</small></span></label>
         </div>
         <p class="priority-help">Scegli il colore: lo vedrai grande sulla scheda e potrai cambiarlo in un tocco.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Categoria</legend>
+        <div id="categoryChips" class="category-chips" role="group" aria-label="Categoria"></div>
       </fieldset>
       <label>Motivo <span class="optional">(facoltativo)</span>
         <input id="description" name="description" type="text" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="160" placeholder="Per cosa?">
@@ -364,6 +378,6 @@
     <button id="undoButton" type="button">Annulla</button>
   </div>
 
-  <script src="app.js?v=14" defer></script>
+  <script src="app.js?v=15" defer></script>
 </body>
 </html>

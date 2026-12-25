@@ -68,3 +68,12 @@ Una volta installata, debiti si apre a schermo intero con la sua icona D e funzi
 - **Statistiche** nel pannello ⚙: devo dare contro devo ricevere, chi pesa di più, movimenti per colore e saldati nel tempo. Gli importi restano nascosti finché non li tocchi.
 - **Esporta riepilogo** nel pannello ⚙: testo ordinato dei movimenti aperti (saldati facoltativi) da condividere, copiare o scaricare come file.
 - **Annulla**: dopo Pagato o Elimina compare per qualche secondo il pulsante **Annulla** che ripristina tutto.
+
+## Novità v15: categorie e budget
+
+- Ogni movimento ha una **categoria**: 🍕 Cibo, 🎉 Svago, 🚗 Trasporti, 🏠 Casa, 🛒 Spesa o 📦 Altro. La scegli con le chip in **+ Nuovo debito** (anche in **Dividi spesa**) e in **Modifica**; la vedi come etichetta sulla scheda e nel dettaglio. I movimenti vecchi senza categoria risultano in **Altro**.
+- Esempio: cena divisa con gli amici, categoria **🍕 Cibo** → le quote nascono già classificate come Cibo.
+- Nel pannello ⚙, riga **Categorie e budget**: tocca una categoria per vedere solo quei movimenti (in home compare il piccolo filtro con la ×). Lì puoi anche **aggiungere una categoria tua** (nome e icona), rinominarla o eliminarla: eliminandola i suoi debiti passano ad **Altro**, non vengono cancellati.
+- **Budget mensile** per categoria, facoltativo: per esempio imposti **Svago 100 €** e la barra mostra quanto hai accumulato questo mese in Svago (conta le quote e i debiti creati nel mese in quella categoria); se superi il budget la barra diventa rossa. Lascia il campo vuoto e tocca **Imposta** per togliere il budget.
+- Le **Statistiche** mostrano anche il resto aperto **per categoria**, e la **ricerca** trova i movimenti anche per nome della categoria. L'**Esporta riepilogo** include la categoria di ogni movimento.
+- Categorie tue e budget si sincronizzano nella stessa repository privata, nello stesso file `debts.json`.

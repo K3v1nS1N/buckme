@@ -12,8 +12,19 @@ const KEYS = {
   pending: "buckme.pendingSync",
   theme: "buckme.theme",
   showAmounts: "buckme.showAmounts",
-  welcome: "buckme.welcome"
+  welcome: "buckme.welcome",
+  categories: "buckme.categories.v1"
 };
+
+const DEFAULT_CATEGORIES = [
+  { id: "cibo", name: "Cibo", icon: "🍕" },
+  { id: "svago", name: "Svago", icon: "🎉" },
+  { id: "trasporti", name: "Trasporti", icon: "🚗" },
+  { id: "casa", name: "Casa", icon: "🏠" },
+  { id: "spesa", name: "Spesa", icon: "🛒" },
+  { id: "altro", name: "Altro", icon: "📦" }
+];
+const CATEGORY_ICONS = ["⭐", "🎮", "⚽", "✈️", "💊", "🎁", "📚", "💼", "🐶", "🎵"];
 
 const PRIORITIES = {
   green: { label: "Verde", detail: "può aspettare", rank: 2 },
@@ -27,8 +38,11 @@ function normalizePriority(value) {
 
 const state = {
   debts: loadDebts(),
+  categories: loadCategories(),
   filter: "open",
   priorityFilter: null,
+  categoryFilter: null,
+  editingCategoryId: null,
   revealed: new Set(),
   query: "",
   detailId: null,
@@ -49,6 +63,9 @@ const el = {
   friendList: document.querySelector("#friendList"),
   priorityLegend: document.querySelector("#priorityLegend"),
   priorityFilterIndicator: document.querySelector("#priorityFilterIndicator"),
+  categoryFilterIndicator: document.querySelector("#categoryFilterIndicator"),
+  categoriesBody: document.querySelector("#categoriesBody"),
+  categoryChips: document.querySelector("#categoryChips"),
   friendsEmpty: document.querySelector("#friendsEmpty"),
   debtDialog: document.querySelector("#debtDialog"),
   debtForm: document.querySelector("#debtForm"),
@@ -97,6 +114,14 @@ function loadDebts() {
   }
 }
 
+function loadCategories() {
+  try {
+    return normalizeCategories(JSON.parse(localStorage.getItem(KEYS.categories) || "null"));
+  } catch {
+    return normalizeCategories(null);
+  }
+}
+
 /* PURE-LOGIC-START */
 function normalizePayments(value) {
   if (!Array.isArray(value)) return [];
@@ -125,17 +150,92 @@ function splitCents(totalCents, count) {
   const rest = totalCents - base * count;
   return Array.from({ length: count }, (_, i) => base + (i < rest ? 1 : 0));
 }
-function matchesSearch(debt, query) {
+function normalizeCategories(value) {
+  const custom = value && Array.isArray(value.custom) ? value.custom : [];
+  const budgets = {};
+  if (value && value.budgets && typeof value.budgets === "object") {
+    for (const [id, b] of Object.entries(value.budgets)) {
+      if (b && typeof b === "object" && Number(b.amountCents) > 0) {
+        budgets[id] = { amountCents: Math.round(Number(b.amountCents)), updatedAt: b.updatedAt || "" };
+      } else if (b && typeof b === "object" && b.deleted) {
+        budgets[id] = { amountCents: 0, deleted: true, updatedAt: b.updatedAt || "" };
+      }
+    }
+  }
+  return {
+    custom: custom.filter((c) => c && typeof c === "object" && c.id)
+      .map((c) => ({
+        id: String(c.id),
+        name: String(c.name || "").trim().slice(0, 40),
+        icon: String(c.icon || "⭐").slice(0, 4),
+        updatedAt: c.updatedAt || "",
+        deleted: Boolean(c.deleted)
+      }))
+      .filter((c) => c.deleted || c.name),
+    budgets,
+    updatedAt: (value && value.updatedAt) || ""
+  };
+}
+function allCategories(categories) {
+  const custom = normalizeCategories(categories).custom.filter((c) => !c.deleted);
+  return [...DEFAULT_CATEGORIES, ...custom];
+}
+function categoryOf(debt, categories) {
+  const id = debt && debt.category ? String(debt.category) : "altro";
+  return allCategories(categories).find((c) => c.id === id) ||
+    DEFAULT_CATEGORIES.find((c) => c.id === "altro");
+}
+function budgetSpentCents(debts, categoryId, yearMonth) {
+  return debts
+    .filter((d) => String(d.category || "altro") === categoryId &&
+      String(d.createdAt || "").slice(0, 7) === yearMonth)
+    .reduce((sum, d) => sum + d.amountCents, 0);
+}
+function mergeCategories(local, remote) {
+  const a = normalizeCategories(local);
+  const b = normalizeCategories(remote);
+  const customById = new Map();
+  for (const c of [...b.custom, ...a.custom]) {
+    const existing = customById.get(c.id);
+    if (!existing || String(c.updatedAt) >= String(existing.updatedAt)) customById.set(c.id, c);
+  }
+  const budgets = {};
+  for (const source of [b.budgets, a.budgets]) {
+    for (const [id, budget] of Object.entries(source)) {
+      if (!budgets[id] || String(budget.updatedAt) >= String(budgets[id].updatedAt)) {
+        budgets[id] = budget;
+      }
+    }
+  }
+  return {
+    custom: [...customById.values()],
+    budgets,
+    updatedAt: String(a.updatedAt) >= String(b.updatedAt) ? a.updatedAt : b.updatedAt
+  };
+}
+function parseDataFile(parsed) {
+  if (Array.isArray(parsed)) return { debts: parsed, categories: normalizeCategories(null) };
+  if (parsed && typeof parsed === "object") {
+    return {
+      debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+      categories: normalizeCategories(parsed.categories)
+    };
+  }
+  return { debts: [], categories: normalizeCategories(null) };
+}
+function matchesSearch(debt, query, categories) {
   const q = String(query || "").trim().toLocaleLowerCase("it-IT");
   if (!q) return true;
   return debt.friendName.toLocaleLowerCase("it-IT").includes(q) ||
-    String(debt.description || "").toLocaleLowerCase("it-IT").includes(q);
+    String(debt.description || "").toLocaleLowerCase("it-IT").includes(q) ||
+    categoryOf(debt, categories).name.toLocaleLowerCase("it-IT").includes(q);
 }
-function computeStats(debts) {
+function computeStats(debts, categories) {
   const totals = { owe: 0, owed: 0 };
   const colors = { green: 0, yellow: 0, red: 0 };
   const byFriend = new Map();
   const paidByMonth = new Map();
+  const byCategory = new Map();
   let paidCount = 0;
   for (const d of debts) {
     if (isOpenDebt(d)) {
@@ -145,6 +245,11 @@ function computeStats(debts) {
       const key = d.friendName.toLocaleLowerCase("it-IT");
       if (!byFriend.has(key)) byFriend.set(key, { name: d.friendName, owe: 0, owed: 0 });
       byFriend.get(key)[d.direction] += rest;
+      const cat = categoryOf(d, categories);
+      if (!byCategory.has(cat.id)) byCategory.set(cat.id, { id: cat.id, name: cat.name, icon: cat.icon, owe: 0, owed: 0, count: 0 });
+      const entry = byCategory.get(cat.id);
+      entry[d.direction] += rest;
+      entry.count += 1;
     } else {
       paidCount += 1;
       if (d.paidAt) {
@@ -158,7 +263,10 @@ function computeStats(debts) {
     .sort((a, b) => b.max - a.max).slice(0, 5);
   const months = [...paidByMonth.entries()].sort().slice(-6)
     .map(([month, count]) => ({ month, count }));
-  return { totals, colors, friends, months, paidCount };
+  const categoryList = [...byCategory.values()]
+    .map((c) => ({ ...c, max: Math.max(c.owe, c.owed) }))
+    .sort((a, b) => b.max - a.max);
+  return { totals, colors, friends, months, paidCount, categories: categoryList };
 }
 /* PURE-LOGIC-END */
 
@@ -173,6 +281,7 @@ function normalizeDebts(value) {
       amountCents: Math.max(0, Math.round(Number(d.amountCents) || 0)),
       description: String(d.description || ""),
       priority: normalizePriority(d.priority),
+      category: d.category ? String(d.category) : "altro",
       createdAt: d.createdAt || new Date().toISOString(),
       updatedAt: d.updatedAt || d.createdAt || new Date().toISOString(),
       paidAt: d.paidAt || null,
@@ -183,6 +292,7 @@ function normalizeDebts(value) {
 
 function saveLocal(markPending = true) {
   localStorage.setItem(KEYS.debts, JSON.stringify(state.debts));
+  localStorage.setItem(KEYS.categories, JSON.stringify(state.categories));
   if (markPending && getToken()) localStorage.setItem(KEYS.pending, "1");
 }
 
@@ -217,7 +327,10 @@ function filteredDebts() {
   const byPriority = (list) => state.priorityFilter
     ? list.filter((d) => normalizePriority(d.priority) === state.priorityFilter)
     : list;
-  const searched = (list) => list.filter((d) => matchesSearch(d, state.query));
+  const byCategory = (list) => state.categoryFilter
+    ? list.filter((d) => categoryOf(d, state.categories).id === state.categoryFilter)
+    : list;
+  const searched = (list) => byCategory(list.filter((d) => matchesSearch(d, state.query, state.categories)));
   if (state.filter === "paid") {
     return searched(byPriority(state.debts.filter((d) => !isOpenDebt(d)))).sort(byNewest);
   }
@@ -254,7 +367,8 @@ function buildExportText(includePaid) {
       const reason = d.description ? ` — ${d.description}` : "";
       const partial = paidCentsOf(d) > 0 && isOpenDebt(d)
         ? ` (pagati ${formatEuro(paidCentsOf(d))} di ${formatEuro(d.amountCents)})` : "";
-      lines.push(`  • ${d.friendName}: ${formatEuro(isOpenDebt(d) ? remainingCentsOf(d) : d.amountCents)}${reason}${partial}`);
+      const cat = categoryOf(d, state.categories);
+      lines.push(`  • ${d.friendName} [${cat.icon} ${cat.name}]: ${formatEuro(isOpenDebt(d) ? remainingCentsOf(d) : d.amountCents)}${reason}${partial}`);
     }
     lines.push("");
   };
@@ -339,7 +453,7 @@ function animateTotal(selector, key, cents) {
 }
 
 function renderStats() {
-  const stats = computeStats(state.debts);
+  const stats = computeStats(state.debts, state.categories);
   const bar = (label, cents, max, cls, key) => `
     <div class="stat-row">
       <span class="stat-label">${escapeHtml(label)}</span>
@@ -349,6 +463,7 @@ function renderStats() {
   const maxTotal = Math.max(stats.totals.owe, stats.totals.owed);
   const maxFriend = Math.max(0, ...stats.friends.map((f) => f.max));
   const maxColor = Math.max(0, stats.colors.green, stats.colors.yellow, stats.colors.red);
+  const maxCategory = Math.max(0, ...stats.categories.map((c) => c.max));
   const maxMonth = Math.max(0, ...stats.months.map((m) => m.count));
   const monthLabel = (month) => {
     const [y, m] = month.split("-");
@@ -365,6 +480,16 @@ function renderStats() {
       return bar(`${f.name} · ${dir === "owed" ? "devo ricevere" : "devo dare"}`,
         f.max, maxFriend, dir === "owed" ? "fill-owed" : "fill-owe",
         `stats-friend-${f.name.toLocaleLowerCase("it-IT")}`);
+    }).join("") : '<p class="muted">Nessun movimento aperto.</p>'}
+    <h3 class="stat-title">Per categoria (resto aperto) — tocca per filtrare</h3>
+    ${stats.categories.length ? stats.categories.map((c) => {
+      const dir = c.owed >= c.owe ? "owed" : "owe";
+      return `<button type="button" class="stat-row stat-row-button" data-category-filter="${escapeHtml(c.id)}"
+        aria-label="Vedi solo i movimenti ${escapeHtml(c.name)}">
+        <span class="stat-label">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</span>
+        <span class="stat-track"><span class="stat-fill fill-gold" style="width:${maxCategory ? Math.max(4, Math.round(c.max / maxCategory * 100)) : 0}%"></span></span>
+        <span class="stat-amount-text">${amountText(`stats-cat-${c.id}`, c.max)}</span>
+      </button>`;
     }).join("") : '<p class="muted">Nessun movimento aperto.</p>'}
     <h3 class="stat-title">Movimenti aperti per colore</h3>
     ${["green", "yellow", "red"].map((key) => `
@@ -417,10 +542,20 @@ function render() {
     el.priorityFilterIndicator.setAttribute("aria-label", `Filtro colore ${info.label} attivo. Tocca per vedere tutti i colori.`);
   }
 
+  el.categoryFilterIndicator.hidden = !state.categoryFilter;
+  if (state.categoryFilter) {
+    const cat = allCategories(state.categories).find((c) => c.id === state.categoryFilter);
+    el.categoryFilterIndicator.textContent = cat ? `Filtro: ${cat.icon} ${cat.name} ×` : "Filtro categoria ×";
+    el.categoryFilterIndicator.setAttribute("aria-label", "Filtro categoria attivo. Tocca per vedere tutte le categorie.");
+  }
+  renderCategoriesPanel();
+
   const debts = filteredDebts();
   el.emptyState.hidden = debts.length > 0;
   el.emptyState.textContent = state.query.trim()
     ? `Nessun movimento trovato per \u201C${state.query.trim()}\u201D.`
+    : state.categoryFilter
+    ? "Nessun movimento in questa categoria qui. Tocca la × sul filtro qui sopra per vedere tutto."
     : state.priorityFilter
     ? `Nessun movimento ${PRIORITIES[state.priorityFilter].label.toLowerCase()} qui. Tocca la × sul filtro qui sopra per vedere tutti.`
     : "Nessun movimento qui. Tocca \u201C+ Nuovo debito\u201D in basso per aggiungerne uno.";
@@ -452,6 +587,7 @@ function render() {
             <div class="debt-tags">
               <p class="direction ${d.direction}">${directionLabel}</p>
               <p class="priority-badge priority-${priority}" aria-label="Priorità ${priorityInfo.label}: ${priorityInfo.detail}"><span class="priority-dot" aria-hidden="true"></span>${priorityInfo.label} · ${priorityInfo.detail}</p>
+              <p class="category-tag">${escapeHtml(categoryOf(d, state.categories).icon)} ${escapeHtml(categoryOf(d, state.categories).name)}</p>
             </div>
             <h3 class="debt-name">${escapeHtml(d.friendName)}</h3>
             ${meta ? `<p class="debt-meta">${escapeHtml(meta)}</p>` : ""}
@@ -503,6 +639,125 @@ function render() {
   renderSyncStatus();
 }
 
+function currentYearMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function renderCategoryChips(selectedId) {
+  el.categoryChips.innerHTML = allCategories(state.categories).map((cat) => `
+    <label><input type="radio" name="category" value="${escapeHtml(cat.id)}"${cat.id === selectedId ? " checked" : ""}>
+      <span class="category-chip">${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}</span></label>`).join("");
+}
+
+function renderCategoriesPanel() {
+  if (!el.categoriesBody) return;
+  const month = currentYearMonth();
+  const monthName = new Intl.DateTimeFormat("it-IT", { month: "long" }).format(new Date());
+  const editing = state.categories.custom.find((c) => c.id === state.editingCategoryId && !c.deleted);
+  // Conserva ciò che Kevin sta scrivendo (budget, nome categoria) tra un render e l'altro.
+  const draftBudgets = {};
+  el.categoriesBody.querySelectorAll("[data-budget-input]").forEach((input) => {
+    draftBudgets[input.dataset.budgetInput] = input.value;
+  });
+  const draftName = el.categoriesBody.querySelector("#customCategoryName")?.value;
+  el.categoriesBody.innerHTML = `
+    <p class="muted">Tocca una categoria per vedere solo quei movimenti. Il budget conta le quote e i debiti creati in ${escapeHtml(monthName)} in quella categoria.</p>
+    ${allCategories(state.categories).map((cat) => {
+      const budget = state.categories.budgets[cat.id];
+      const budgetCents = budget && !budget.deleted ? budget.amountCents : 0;
+      const spent = budgetSpentCents(state.debts, cat.id, month);
+      const over = budgetCents > 0 && spent > budgetCents;
+      const pct = budgetCents ? Math.min(100, Math.round(spent / budgetCents * 100)) : 0;
+      const isCustom = state.categories.custom.some((c) => c.id === cat.id && !c.deleted);
+      const key = `budget-${cat.id}`;
+      return `<div class="category-row${state.categoryFilter === cat.id ? " is-active" : ""}">
+        <button type="button" class="category-main" data-category-filter="${escapeHtml(cat.id)}"
+          aria-label="${state.categoryFilter === cat.id ? "Mostra tutte le categorie" : `Vedi solo i movimenti ${escapeHtml(cat.name)}`}">
+          <span class="category-main-name">${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}</span>
+          <span class="category-main-hint">${state.categoryFilter === cat.id ? "Filtro attivo ×" : "Tocca per filtrare"}</span>
+        </button>
+        ${budgetCents ? `<div class="budget-wrap">
+          <div class="progress-track" aria-hidden="true"><span class="progress-fill${over ? " is-over" : ""}" style="width:${pct}%"></span></div>
+          <p class="progress-text">${amountText(key, spent)} di ${amountText(key, budgetCents)} questo mese${over ? " · budget superato" : ""}</p>
+        </div>` : ""}
+        <div class="budget-edit">
+          <label class="budget-label">Budget mensile (€)
+            <input type="text" inputmode="decimal" autocomplete="off" placeholder="Nessuno"
+              value="${budgetCents ? centsToInput(budgetCents) : ""}" data-budget-input="${escapeHtml(cat.id)}"
+              aria-label="Budget mensile per ${escapeHtml(cat.name)}">
+          </label>
+          <button type="button" class="ghost-button budget-save" data-budget-save="${escapeHtml(cat.id)}">Imposta</button>
+        </div>
+        ${isCustom ? `<div class="category-custom-actions">
+          <button type="button" class="ghost-button" data-category-rename="${escapeHtml(cat.id)}">Rinomina</button>
+          <button type="button" class="danger-button" data-category-delete="${escapeHtml(cat.id)}">Elimina categoria</button>
+        </div>` : ""}
+      </div>`;
+    }).join("")}
+    <form id="customCategoryForm" class="custom-category-form">
+      <h3 class="stat-title">${editing ? "Rinomina categoria" : "Aggiungi una categoria tua"}</h3>
+      <label>Nome
+        <input id="customCategoryName" type="text" maxlength="40" autocomplete="off" autocapitalize="words"
+          placeholder="Per esempio: Palestra" value="${editing ? escapeHtml(editing.name) : ""}">
+      </label>
+      <fieldset><legend>Icona</legend>
+        <div class="category-icon-choices">
+          ${CATEGORY_ICONS.map((icon) => `<label><input type="radio" name="customCategoryIcon" value="${icon}"${(editing ? editing.icon : "⭐") === icon ? " checked" : ""}><span>${icon}</span></label>`).join("")}
+        </div>
+      </fieldset>
+      <p id="customCategoryError" class="error" role="alert" hidden></p>
+      <div class="export-actions">
+        <button class="primary-button" type="submit">${editing ? "Salva nome" : "Aggiungi categoria"}</button>
+        ${editing ? '<button class="ghost-button" type="button" data-category-edit-cancel>Annulla</button>' : ""}
+      </div>
+    </form>`;
+  el.categoriesBody.querySelectorAll("[data-budget-input]").forEach((input) => {
+    if (draftBudgets[input.dataset.budgetInput] !== undefined &&
+        document.activeElement !== input) {
+      // Ripristina solo se il valore salvato non è cambiato nel frattempo.
+      const budget = state.categories.budgets[input.dataset.budgetInput];
+      const saved = budget && !budget.deleted ? centsToInput(budget.amountCents) : "";
+      if (draftBudgets[input.dataset.budgetInput] !== saved) input.value = draftBudgets[input.dataset.budgetInput];
+    }
+  });
+  if (draftName) {
+    const nameInput = el.categoriesBody.querySelector("#customCategoryName");
+    if (nameInput && !editing) nameInput.value = draftName;
+  }
+  const form = el.categoriesBody.querySelector("#customCategoryForm");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = el.categoriesBody.querySelector("#customCategoryName").value.trim();
+    const icon = el.categoriesBody.querySelector('input[name="customCategoryIcon"]:checked')?.value || "⭐";
+    const error = el.categoriesBody.querySelector("#customCategoryError");
+    if (!name) {
+      error.textContent = "Scrivi il nome della categoria.";
+      error.hidden = false;
+      return;
+    }
+    const now = new Date().toISOString();
+    mutateCategories(() => {
+      if (state.editingCategoryId) {
+        const cat = state.categories.custom.find((c) => c.id === state.editingCategoryId);
+        if (cat) Object.assign(cat, { name, icon, updatedAt: now });
+        state.editingCategoryId = null;
+      } else {
+        state.categories.custom.push({ id: `custom-${crypto.randomUUID()}`, name, icon, updatedAt: now, deleted: false });
+      }
+      state.categories.updatedAt = now;
+    });
+  });
+}
+
+function mutateCategories(mutator) {
+  mutator();
+  state.categories = normalizeCategories(state.categories);
+  saveLocal(true);
+  render();
+  scheduleSync();
+}
+
 function renderSyncStatus(message) {
   if (message) {
     el.syncStatus.textContent = message;
@@ -548,12 +803,18 @@ document.querySelector("#undoButton").addEventListener("click", () => {
   const snapshot = state.undoSnapshot;
   state.undoSnapshot = null;
   el.undoToast.hidden = true;
-  mutate(() => { state.debts = snapshot; });
+  mutate(() => {
+    if (Array.isArray(snapshot)) state.debts = snapshot;
+    else { state.debts = snapshot.debts; state.categories = normalizeCategories(snapshot.categories); }
+  });
   if (state.detailId) renderDetail();
 });
 
 function snapshotDebts() {
   return JSON.parse(JSON.stringify(state.debts));
+}
+function snapshotAll() {
+  return JSON.parse(JSON.stringify({ debts: state.debts, categories: state.categories }));
 }
 
 function renderDetail() {
@@ -576,6 +837,7 @@ function renderDetail() {
     </div>
     <dl class="detail-facts">
       <div><dt>Motivo</dt><dd>${escapeHtml(d.description || "—")}</dd></div>
+      <div><dt>Categoria</dt><dd>${escapeHtml(categoryOf(d, state.categories).icon)} ${escapeHtml(categoryOf(d, state.categories).name)}</dd></div>
       <div><dt>Creato il</dt><dd>${escapeHtml(formatDate(d.createdAt))}</dd></div>
       <div><dt>Totale</dt><dd>${amountText(key, d.amountCents)}</dd></div>
       <div><dt>Pagati</dt><dd>${amountText(key, paidCents)}</dd></div>
@@ -651,6 +913,7 @@ function openDebtDialog(debt = null) {
   el.description.value = debt ? debt.description : "";
   document.querySelector(`input[name="direction"][value="${debt ? debt.direction : "owe"}"]`).checked = true;
   document.querySelector(`input[name="priority"][value="${debt ? normalizePriority(debt.priority) : "green"}"]`).checked = true;
+  renderCategoryChips(debt ? categoryOf(debt, state.categories).id : "altro");
   el.deleteButton.hidden = !debt;
   el.formError.hidden = true;
   document.querySelector("#modeFieldset").hidden = Boolean(debt);
@@ -750,13 +1013,15 @@ async function fetchRemote(owner, repo, token) {
   if (!response.ok) throw new Error(await githubError(response));
   const data = await response.json();
   const text = decodeBase64Utf8(data.content || "");
-  return { sha: data.sha, debts: normalizeDebts(JSON.parse(text || "[]")) };
+  const parsed = parseDataFile(JSON.parse(text || "[]"));
+  return { sha: data.sha, debts: normalizeDebts(parsed.debts), categories: parsed.categories };
 }
 
-async function putRemote(owner, repo, token, debts, sha) {
+async function putRemote(owner, repo, token, debts, sha, categories) {
   const body = {
     message: "Aggiorna i dati di debiti",
-    content: encodeBase64Utf8(JSON.stringify({ version: 1, debts }, null, 2) + "\n")
+    content: encodeBase64Utf8(JSON.stringify(
+      { version: 2, debts, categories: normalizeCategories(categories) }, null, 2) + "\n")
   };
   if (sha) body.sha = sha;
   const response = await fetch(contentsUrl(owner, repo), {
@@ -796,15 +1061,18 @@ function mergeDebts(local, remote) {
 async function connectAndSync(owner, repo, token) {
   const remote = await fetchRemote(owner, repo, token);
   if (!remote) {
-    const sha = await putRemote(owner, repo, token, state.debts, null);
+    const sha = await putRemote(owner, repo, token, state.debts, null, state.categories);
     if (sha) localStorage.setItem(KEYS.sha, sha);
   } else {
     const merged = mergeDebts(state.debts, remote.debts);
-    const changed = JSON.stringify(merged) !== JSON.stringify(remote.debts);
+    const mergedCategories = mergeCategories(state.categories, remote.categories);
+    const changed = JSON.stringify(merged) !== JSON.stringify(remote.debts) ||
+      JSON.stringify(mergedCategories) !== JSON.stringify(normalizeCategories(remote.categories));
     state.debts = merged;
+    state.categories = mergedCategories;
     localStorage.setItem(KEYS.sha, remote.sha);
     if (changed || isPending()) {
-      const sha = await putRemote(owner, repo, token, state.debts, remote.sha);
+      const sha = await putRemote(owner, repo, token, state.debts, remote.sha, state.categories);
       if (sha) localStorage.setItem(KEYS.sha, sha);
     }
   }
@@ -824,7 +1092,7 @@ async function syncNow() {
     const repo = getRepo();
     const sha = localStorage.getItem(KEYS.sha) || null;
     try {
-      const newSha = await putRemote(owner, repo, token, state.debts, sha);
+      const newSha = await putRemote(owner, repo, token, state.debts, sha, state.categories);
       if (newSha) localStorage.setItem(KEYS.sha, newSha);
     } catch (error) {
       if (error.status !== 409 && error.status !== 422) throw error;
@@ -832,10 +1100,11 @@ async function syncNow() {
       const remote = await fetchRemote(owner, repo, token);
       if (remote) {
         state.debts = mergeDebts(state.debts, remote.debts);
-        const newSha = await putRemote(owner, repo, token, state.debts, remote.sha);
+        state.categories = mergeCategories(state.categories, remote.categories);
+        const newSha = await putRemote(owner, repo, token, state.debts, remote.sha, state.categories);
         if (newSha) localStorage.setItem(KEYS.sha, newSha);
       } else {
-        const newSha = await putRemote(owner, repo, token, state.debts, null);
+        const newSha = await putRemote(owner, repo, token, state.debts, null, state.categories);
         if (newSha) localStorage.setItem(KEYS.sha, newSha);
       }
     }
@@ -866,6 +1135,68 @@ document.addEventListener("click", (event) => {
   if (clearPriority) {
     state.priorityFilter = null;
     render();
+    return;
+  }
+  const clearCategory = event.target.closest("[data-clear-category-filter]");
+  if (clearCategory) { state.categoryFilter = null; render(); return; }
+  const budgetSave = event.target.closest("[data-budget-save]");
+  if (budgetSave) {
+    const catId = budgetSave.dataset.budgetSave;
+    const input = el.categoriesBody.querySelector(`[data-budget-input="${CSS.escape(catId)}"]`);
+    const raw = input.value.trim();
+    const now = new Date().toISOString();
+    if (!raw) {
+      mutateCategories(() => {
+        state.categories.budgets[catId] = { amountCents: 0, deleted: true, updatedAt: now };
+        state.categories.updatedAt = now;
+      });
+      return;
+    }
+    const cents = parseAmountToCents(raw);
+    if (cents === null) { input.focus(); input.select(); return; }
+    mutateCategories(() => {
+      state.categories.budgets[catId] = { amountCents: cents, updatedAt: now };
+      state.categories.updatedAt = now;
+    });
+    return;
+  }
+  const renameCategory = event.target.closest("[data-category-rename]");
+  if (renameCategory) {
+    state.editingCategoryId = renameCategory.dataset.categoryRename;
+    render();
+    el.categoriesBody.querySelector("#customCategoryName")?.focus();
+    return;
+  }
+  const cancelCategoryEdit = event.target.closest("[data-category-edit-cancel]");
+  if (cancelCategoryEdit) { state.editingCategoryId = null; render(); return; }
+  const deleteCategory = event.target.closest("[data-category-delete]");
+  if (deleteCategory) {
+    const catId = deleteCategory.dataset.categoryDelete;
+    const cat = state.categories.custom.find((c) => c.id === catId);
+    const snapshot = snapshotAll();
+    const now = new Date().toISOString();
+    mutate(() => {
+      if (cat) Object.assign(cat, { deleted: true, updatedAt: now });
+      delete state.categories.budgets[catId];
+      state.categories.updatedAt = now;
+      for (const d of state.debts) {
+        if (String(d.category || "altro") === catId) {
+          d.category = "altro";
+          d.updatedAt = now;
+        }
+      }
+      if (state.categoryFilter === catId) state.categoryFilter = null;
+      state.categories = normalizeCategories(state.categories);
+    });
+    showUndo(`Categoria eliminata: ${cat ? cat.name : ""} (i debiti passano ad Altro)`, snapshot);
+    return;
+  }
+  const categoryFilterButton = event.target.closest("[data-category-filter]");
+  if (categoryFilterButton) {
+    const key = categoryFilterButton.dataset.categoryFilter;
+    state.categoryFilter = state.categoryFilter === key ? null : key;
+    render();
+    if (state.categoryFilter && el.controlDialog.open) closeDialog(el.controlDialog);
     return;
   }
   const priorityPill = event.target.closest("[data-priority-filter]");
@@ -1047,6 +1378,7 @@ el.debtForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const amountCents = parseAmountToCents(el.amount.value);
   const priority = normalizePriority(document.querySelector('input[name="priority"]:checked')?.value);
+  const category = document.querySelector('input[name="category"]:checked')?.value || "altro";
   const description = el.description.value.trim();
   const split = state.editingId === null &&
     document.querySelector('input[name="mode"]:checked')?.value === "split";
@@ -1064,7 +1396,7 @@ el.debtForm.addEventListener("submit", (event) => {
     mutate(() => {
       const created = names.map((friendName, i) => ({
         id: crypto.randomUUID(), friendName, direction, amountCents: shares[i],
-        description, priority, createdAt: now, updatedAt: now, paidAt: null, payments: []
+        description, priority, category, createdAt: now, updatedAt: now, paidAt: null, payments: []
       }));
       state.debts = [...created, ...state.debts];
     });
@@ -1090,13 +1422,13 @@ el.debtForm.addEventListener("submit", (event) => {
     if (state.editingId !== null) {
       const debt = state.debts.find((d) => d.id === state.editingId);
       if (debt) {
-        Object.assign(debt, { friendName, direction, amountCents, description, priority, updatedAt: now });
+        Object.assign(debt, { friendName, direction, amountCents, description, priority, category, updatedAt: now });
         if (remainingCentsOf(debt) === 0 && paidCentsOf(debt) > 0 && !debt.paidAt) debt.paidAt = now;
         if (remainingCentsOf(debt) > 0) debt.paidAt = null;
       }
     } else {
       state.debts.unshift({
-        id: crypto.randomUUID(), friendName, direction, amountCents, description, priority,
+        id: crypto.randomUUID(), friendName, direction, amountCents, description, priority, category,
         createdAt: now, updatedAt: now, paidAt: null, payments: []
       });
     }
