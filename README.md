@@ -77,3 +77,9 @@ Una volta installata, debiti si apre a schermo intero con la sua icona D e funzi
 - **Budget mensile** per categoria, facoltativo: per esempio imposti **Svago 100 €** e la barra mostra quanto hai accumulato questo mese in Svago (conta le quote e i debiti creati nel mese in quella categoria); se superi il budget la barra diventa rossa. Lascia il campo vuoto e tocca **Imposta** per togliere il budget.
 - Le **Statistiche** mostrano anche il resto aperto **per categoria**, e la **ricerca** trova i movimenti anche per nome della categoria. L'**Esporta riepilogo** include la categoria di ogni movimento.
 - Categorie tue e budget si sincronizzano nella stessa repository privata, nello stesso file `debts.json`.
+
+## Novità v16: barra a pillola stile Muse
+
+- In basso c'è una **barra a pillola flottante in vetro scuro** (vetro chiaro col tema chiaro), con le sezioni **Movimenti**, **Statistiche**, **Categorie** e **Impostazioni** e il grande pulsante oro **+** al centro per il nuovo debito. La sezione attiva è evidenziata nella pillola.
+- **Statistiche** e **Categorie e budget** ora sono viste loro, raggiungibili dalla barra; nel pannello Impostazioni restano priorità colori, esporta, sincronizzazione, installazione, tema, importi, benvenuto e promemoria.
+- Schede movimento corrette su iPhone: i pulsanti (Promemoria, Pagato, Dettagli, Modifica, Elimina) stanno dentro la scheda senza tagliarsi e i pallini colore sono di misura giusta.

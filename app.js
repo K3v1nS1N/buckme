@@ -40,6 +40,7 @@ const state = {
   debts: loadDebts(),
   categories: loadCategories(),
   filter: "open",
+  view: "home",
   priorityFilter: null,
   categoryFilter: null,
   editingCategoryId: null,
@@ -1196,7 +1197,7 @@ document.addEventListener("click", (event) => {
     const key = categoryFilterButton.dataset.categoryFilter;
     state.categoryFilter = state.categoryFilter === key ? null : key;
     render();
-    if (state.categoryFilter && el.controlDialog.open) closeDialog(el.controlDialog);
+    if (state.categoryFilter) { if (el.controlDialog.open) closeDialog(el.controlDialog); switchView("home"); }
     return;
   }
   const priorityPill = event.target.closest("[data-priority-filter]");
@@ -1205,6 +1206,7 @@ document.addEventListener("click", (event) => {
     state.priorityFilter = state.priorityFilter === key ? null : key;
     if (state.priorityFilter && state.filter === "paid") state.filter = "open";
     render();
+    if (state.priorityFilter) { if (el.controlDialog.open) closeDialog(el.controlDialog); switchView("home"); }
     return;
   }
   const filter = event.target.closest("[data-filter]");
@@ -1463,6 +1465,32 @@ el.controlDialog.querySelectorAll(".control-item-head").forEach((head) => {
       head.setAttribute("aria-expanded", "true");
     }
   });
+});
+
+/* ---------- Navigazione a pillola (v16) ---------- */
+function switchView(name) {
+  state.view = name;
+  const views = { home: "#viewHome", stats: "#viewStats", categories: "#viewCategories" };
+  for (const [key, sel] of Object.entries(views)) {
+    const node = document.querySelector(sel);
+    if (!node) continue;
+    const active = key === name;
+    node.hidden = !active;
+    node.classList.toggle("is-active", active);
+  }
+  document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+    const active = item.dataset.view === name;
+    item.classList.toggle("is-active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  if (name === "stats") renderStats();
+  if (name === "categories") renderCategoriesPanel();
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+  if (item.dataset.view === "settings") return; // apre il pannello, gestito sotto
+  item.addEventListener("click", () => switchView(item.dataset.view));
 });
 
 document.querySelector("#controlButton").addEventListener("click", () => {

@@ -8,10 +8,10 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0a0805">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0c0b">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=15">
-  <link rel="icon" href="favicon.svg?v=15" type="image/svg+xml">
-  <link rel="icon" href="icons/favicon-32.png?v=15" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=15">
+  <link rel="manifest" href="manifest.webmanifest?v=16">
+  <link rel="icon" href="favicon.svg?v=16" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png?v=16" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=16">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="debiti">
@@ -23,12 +23,12 @@
       if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
   <div id="welcomeScreen" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <div class="welcome-inner">
-      <img class="welcome-icon" src="favicon.svg?v=15" alt="" width="168" height="168">
+      <img class="welcome-icon" src="favicon.svg?v=16" alt="" width="168" height="168">
       <h2 id="welcomeTitle" class="welcome-name">debiti</h2>
       <p class="welcome-tagline">Debiti e crediti con gli amici</p>
       <button id="welcomeEnter" class="primary-button welcome-enter" type="button">Entra</button>
@@ -38,7 +38,7 @@
   <div class="page">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-icon" src="favicon.svg?v=15" alt="" width="36" height="36">
+        <img class="brand-icon" src="favicon.svg?v=16" alt="" width="36" height="36">
         <div>
           <h1>debiti</h1>
           <p class="tagline">Debiti e crediti con gli amici</p>
@@ -46,6 +46,7 @@
       </div>
     </header>
 
+    <div id="viewHome" class="view is-active">
     <p id="syncStatus" class="sync-status" role="status" aria-live="polite"></p>
 
     <section class="totals" aria-label="Totali aperti">
@@ -90,13 +91,27 @@
         <p id="friendsEmpty" class="empty" hidden>Quando aggiungi un movimento, qui vedrai il riepilogo per amico.</p>
       </details>
     </main>
+    </div>
+
+    <section id="viewStats" class="view" hidden aria-labelledby="statsTitle">
+      <div class="section-head view-head"><h2 id="statsTitle">Statistiche</h2></div>
+      <div id="statsBody"></div>
+    </section>
+
+    <section id="viewCategories" class="view" hidden aria-labelledby="categoriesTitle">
+      <div class="section-head view-head"><h2 id="categoriesTitle">Categorie e budget</h2></div>
+      <div id="categoriesBody"></div>
+    </section>
 
   </div>
 
-  <div class="thumb-bar">
-    <button id="addButtonThumb" class="primary-button thumb-add" type="button">+ Nuovo debito</button>
-    <button id="controlButton" class="ghost-button thumb-settings" type="button" aria-haspopup="dialog" aria-label="Impostazioni">⚙</button>
-  </div>
+  <nav class="thumb-bar" aria-label="Sezioni dell'app">
+    <button class="nav-item is-active" type="button" data-view="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg><span>Movimenti</span></button>
+    <button class="nav-item" type="button" data-view="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Statistiche</span></button>
+    <button id="addButtonThumb" class="nav-add" type="button" aria-label="Nuovo debito"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="nav-item" type="button" data-view="categories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>Categorie</span></button>
+    <button id="controlButton" class="nav-item" type="button" data-view="settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/></svg><span>Impostazioni</span></button>
+  </nav>
 
   <dialog id="controlDialog" class="sheet" aria-labelledby="controlTitle">
     <div class="sheet-grabber" aria-hidden="true"></div>
@@ -113,24 +128,6 @@
         <div id="controlBodyPriority" class="control-item-body" hidden>
           <p class="muted">Tocca un colore per vedere solo i movimenti di quel colore. Toccalo di nuovo per vedere tutto.</p>
           <div id="priorityLegend" class="priority-pills control-priority-pills" role="group" aria-label="Filtro per colore"></div>
-        </div>
-      </section>
-
-      <section class="control-item">
-        <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyCategories">
-          <span>Categorie e budget</span><span class="control-chevron" aria-hidden="true">›</span>
-        </button>
-        <div id="controlBodyCategories" class="control-item-body" hidden>
-          <div id="categoriesBody"></div>
-        </div>
-      </section>
-
-      <section class="control-item">
-        <button class="control-item-head" type="button" aria-expanded="false" aria-controls="controlBodyStats">
-          <span>Statistiche</span><span class="control-chevron" aria-hidden="true">›</span>
-        </button>
-        <div id="controlBodyStats" class="control-item-body" hidden>
-          <div id="statsBody"></div>
         </div>
       </section>
 
@@ -167,7 +164,7 @@
           <p class="muted">Metti l'icona con la D sulla schermata Home dell'iPhone.</p>
           <button id="showInstall" class="ghost-button control-action" type="button">Mostra come</button>
           <section id="installCard" class="install-card" hidden>
-            <img src="favicon.svg?v=15" alt="" width="52" height="52">
+            <img src="favicon.svg?v=16" alt="" width="52" height="52">
             <div class="install-text">
               <h2>Installa debiti</h2>
               <p id="installHelp">Su iPhone: tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>. Su Android usa il pulsante qui sotto o il menu del browser.</p>
@@ -239,7 +236,7 @@
       </section>
     </div>
 
-    <p class="app-version">debiti v15</p>
+    <p class="app-version">debiti v16</p>
   </dialog>
 
   <dialog id="debtDialog" class="sheet" aria-labelledby="debtDialogTitle">
@@ -378,6 +375,6 @@
     <button id="undoButton" type="button">Annulla</button>
   </div>
 
-  <script src="app.js?v=15" defer></script>
+  <script src="app.js?v=16" defer></script>
 </body>
 </html>
